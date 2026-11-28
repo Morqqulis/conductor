@@ -228,6 +228,18 @@ eynidir - addımı ayrıca əmr kimi işə salıb nəticəsinə baxmaq və ya h�
 `&&` ilə birləşdirmək. Qoruma heç nə işə salmır və layihəni tanımır; oxuya bilmədiyi əmri
 (`if`, dövr, iç-içə qabıq) buraxır. Söndürmək üçün `CONDUCTOR_COMMIT_GUARD=0` təyin edin.
 
+Eyni qoruma süni intellektin kommitin müəllifi və ya həmmüəllifi olmasına imkan vermir
+(GitHub belə kommitdə süni intellekti layihənin ikinci iştirakçısı kimi göstərir). Müəllif
+süni intellekt olacaqsa (`Claude <…@anthropic.com>` - bulud sessiyalarında belə olur) və ya
+mesajda süni intellekt üçün `Co-Authored-By` sətri, «Generated with» sətri və ya sessiya
+keçidi varsa, `git commit` rədd edilir. İmtinada nə etmək lazım olduğu yazılır: müəllif kimi
+sessiyanın işlədiyi insanı göstərmək (`--author="Ad <e-poçt>"`) və həmin sətirləri silmək.
+Əvvəlki kommitin müəllifini saxlayan kommit (`--amend`) və mesajı fayldan gələn kommit
+qiymətləndirilmir. Yalnız bu hissəni söndürmək üçün `CONDUCTOR_COMMIT_IDENTITY=0` təyin
+edin. Claude Code-un belə sətirləri ümumiyyətlə əlavə etməməsi üçün onun ayarlarında
+`"attribution": false` qoyun; şəxsi ayarlar bulud sessiyalarına çatmır - orada depoda
+`.claude/settings.json` faylı lazımdır.
+
 ### İstənilən qovluqdan quraşdırma, yeniləmə və silinmə
 
 Qlobal əmr `~/.local/bin` daxilindədir (Windows: `conductor.cmd`).

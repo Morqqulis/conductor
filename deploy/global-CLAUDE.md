@@ -261,6 +261,12 @@ Commits belong to the owner of the work, never to the AI.
 - Before pushing, `git log --format='%an <%ae>' @{upstream}..HEAD` must list only the
   owner. Rewrite already-published history to fix authorship only at the owner's explicit
   request.
+- In Claude Code, Conductor's commit guard enforces this: it refuses a `git commit` whose
+  author would be an AI identity or whose message carries an AI attribution line (an AI
+  author or co-author also appears as a second contributor on GitHub). To stop the lines at
+  their source, set `"attribution": false` in Claude Code's settings; user settings do not
+  reach cloud sessions, so a repository worked on there needs it in a committed
+  `.claude/settings.json`.
 
 ## 9. Principles
 

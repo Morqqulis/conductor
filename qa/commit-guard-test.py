@@ -106,13 +106,62 @@ class ReaderTest(unittest.TestCase):
                 commit_guard.verdict(junk)  # must not raise
 
 
+class IdentityTest(unittest.TestCase):
+    """A commit that would name an AI as author or co-author is refused."""
+    AI = "Claude <noreply@anthropic.com> 1790000000 +0000"
+    OWNER = "Dee <dee@example.com> 1790000000 +0000"
+
+    def judge(self, command, configured=None):
+        return commit_guard.identity_verdict(command, None, ask=lambda cwd: configured or self.OWNER)
+
+    def test_ai_lines_in_the_message_are_refused(self):
+        for line in ("Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>",
+                     "co-authored-by: Somebody <bot@anthropic.com>",
+                     "Claude-Session: https://claude.ai/code/session_x",
+                     "🤖 Generated with [Claude Code](https://claude.com/claude-code)"):
+            with self.subTest(line=line):
+                verdict = self.judge(f'git commit -m "Fix the parser\n\n{line}"')
+                self.assertIn("AI attribution line", verdict)
+        heredoc = "git commit -m \"$(cat <<'EOF'\nFix\n\nCo-Authored-By: Claude <noreply@anthropic.com>\nEOF\n)\""
+        self.assertIn("AI attribution line", self.judge(heredoc))
+
+    def test_an_ai_author_is_refused_wherever_it_comes_from(self):
+        self.assertIn("author would be an AI identity", self.judge("git commit -m x", configured=self.AI))
+        self.assertIn("pass --author=", self.judge("git add -A && git commit -m x", configured=self.AI))
+        self.assertIn("AI identity", self.judge('git commit --author="Claude <noreply@anthropic.com>" -m x'))
+        self.assertIn("AI identity", self.judge("GIT_AUTHOR_NAME=Claude GIT_AUTHOR_EMAIL=noreply@anthropic.com git commit -m x"))
+        self.assertIn("AI identity", self.judge("git commit --amend --reset-author --no-edit", configured=self.AI))
+
+    def test_the_owner_and_everything_not_judged_pass(self):
+        allowed = [
+            ('git commit -m "Fix the parser"', self.OWNER),
+            ('git commit --author="Dee <dee@example.com>" -m x', self.AI),       # the option decides
+            ("git commit --author 'Dee <dee@example.com>' -m x", self.AI),
+            ("GIT_AUTHOR_NAME=Dee GIT_AUTHOR_EMAIL=dee@example.com git commit -m x", self.AI),
+            ("git commit --amend --no-edit", self.AI),                           # keeps the old author
+            ("git commit -C HEAD~1", self.AI),
+            ("git push origin main", self.AI),                                   # only commits have authors
+            ("git log --author=Claude", self.AI),
+            ('git commit -m "Remove the Co-Authored-By: lines for AI from old commits"', self.OWNER),
+            ('git commit -m x', "Claude Dupont <claude@dupont.example> 1790000000 +0000"),  # a person
+            ('git commit -m x', ""),                                             # git could not be asked
+            ('if true; then git commit -m x; fi', self.AI),                      # unreadable shell
+        ]
+        for command, configured in allowed:
+            with self.subTest(command=command):
+                self.assertIsNone(commit_guard.identity_verdict(command, None, ask=lambda cwd: configured))
+
+
 class HookTest(unittest.TestCase):
     def hook(self, command, raw=None, **env):
         payload = raw if raw is not None else json.dumps({
             "session_id": "s", "cwd": str(ROOT), "hook_event_name": "PreToolUse",
             "tool_name": "Bash", "tool_input": {"command": command}})
+        # Hermetic: the author git would use must not depend on the machine running the suite
+        # (a cloud session presets an AI identity, which the guard rightly refuses).
+        person = {"GIT_AUTHOR_NAME": "Dee", "GIT_AUTHOR_EMAIL": "dee@example.com"}
         done = subprocess.run([BASH, str(HOOK)], input=payload.encode("utf-8"),
-                              env=dict(os.environ, **env), capture_output=True, timeout=60)
+                              env=dict(os.environ, **{**person, **env}), capture_output=True, timeout=60)
         self.assertEqual(done.returncode, 0, done.stderr)
         return done.stdout.decode("utf-8")
 
@@ -132,6 +181,34 @@ class HookTest(unittest.TestCase):
                     '{"tool_name": "Edit", "tool_input": {"command": "x; git commit"}}'):
             with self.subTest(raw=raw):
                 self.assertEqual(self.hook(None, raw=raw), "")
+
+    def test_the_hook_asks_git_for_the_author_in_the_session_directory(self):
+        import tempfile
+        with tempfile.TemporaryDirectory(prefix="conductor-guard-") as top:
+            for name, email in (("Claude", "noreply@anthropic.com"), ("Dee", "dee@example.com")):
+                repo = Path(top) / name
+                repo.mkdir()
+                for args in (("init", "--quiet"), ("config", "user.name", name), ("config", "user.email", email)):
+                    subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True)
+            clean = {key: value for key, value in os.environ.items()
+                     if not key.startswith(("GIT_AUTHOR_", "GIT_COMMITTER_"))}
+
+            def ask(repo, **extra):
+                payload = json.dumps({"tool_name": "Bash", "cwd": str(Path(top) / repo),
+                                      "tool_input": {"command": "git commit -m x"}})
+                done = subprocess.run([BASH, str(HOOK)], input=payload.encode("utf-8"),
+                                      env=dict(clean, **extra), capture_output=True, timeout=60)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                return done.stdout.decode("utf-8")
+
+            reply = json.loads(ask("Claude"))["hookSpecificOutput"]
+            self.assertEqual(reply["permissionDecision"], "deny")
+            self.assertIn("its author would be an AI identity (Claude <noreply@anthropic.com>",
+                          reply["permissionDecisionReason"])
+            self.assertEqual(ask("Dee"), "")
+            self.assertEqual(ask("Claude", CONDUCTOR_COMMIT_IDENTITY="0"), "")  # this part alone, off
+            self.assertEqual(ask("Claude", CONDUCTOR_COMMIT_GUARD="0"), "")
+            self.assertEqual(ask("Claude", GIT_AUTHOR_NAME="Dee", GIT_AUTHOR_EMAIL="dee@example.com"), "")
 
     def test_the_off_switch(self):
         self.assertEqual(self.hook('npm test; git commit -m x', CONDUCTOR_COMMIT_GUARD="0"), "")

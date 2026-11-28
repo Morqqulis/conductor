@@ -228,6 +228,17 @@ the same - run the step as its own command and read its result, or join everythi
 (`if`, a loop, a nested shell) is let through. To turn it off, set
 `CONDUCTOR_COMMIT_GUARD=0`.
 
+The same guard keeps an AI from becoming the author or co-author of a commit (on GitHub
+such a commit lists the AI as a second contributor). It refuses a `git commit` whose author
+would be an AI (`Claude <…@anthropic.com>`, as preset in cloud sessions) or whose message
+holds a `Co-Authored-By` line for an AI, a "Generated with" line or a session link. The
+refusal says what to do: name the person the session works for as the author
+(`--author="Name <email>"`) and drop those lines. A commit that keeps an earlier commit's
+author (`--amend`) and one whose message comes from a file are not judged. To turn this
+part alone off, set `CONDUCTOR_COMMIT_IDENTITY=0`. To stop Claude Code from adding such
+lines at all, set `"attribution": false` in its settings; personal settings do not reach
+cloud sessions - there the repository itself needs a `.claude/settings.json`.
+
 ### Install, update and remove from any directory
 
 The global command lives in `~/.local/bin` (`conductor.cmd` on Windows).

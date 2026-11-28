@@ -23,6 +23,10 @@ the commit when it fails. A step can, when
 Anything else is refused with one line naming the step and the reason. The fix is always
 the same: run the step on its own and read its result, or join with `&&` and no pipe.
 
+Second duty (identity_verdict below): a `git commit` that would name an AI as its author or
+co-author is refused too - the commit belongs to the person the session works for. Turn
+that part alone off with CONDUCTOR_COMMIT_IDENTITY=0.
+
 Fails OPEN: a command this reader cannot follow (if/for/while, a subshell, a function,
 eval, an unfinished quote) is allowed, as is a commit hidden inside `bash -c`, `$(...)` or
 a script. This is a net under the common accident, not a wall against intent.
@@ -307,7 +311,74 @@ def verdict(command):
     return None
 
 
+AI_TRAILER = re.compile(r'(?im)^[ \t]*(co-authored-by:.*(claude|anthropic)|claude-session:|'
+                        r'.*generated with \[claude code\])')
+# The bare name "Claude" with nothing after it, or an Anthropic address. A person whose first
+# name is Claude ("Claude Dupont <c@d.fr>") is a person.
+AI_IDENTITY = re.compile(r'(?i)(^\s*claude\s*<|@anthropic\.com)')
+AUTHOR_OPTION = re.compile(r'''--author(?:=|\s+)(?:"([^"]*)"|'([^']*)'|(\S+))''')
+AUTHOR_KEEPERS = ('--amend', '-C', '-c', '--reuse-message', '--reedit-message', '--fixup', '--squash')
+
+
+def configured_author(cwd):
+    """What `git var GIT_AUTHOR_IDENT` says in cwd, or '' when it cannot be asked."""
+    import subprocess
+    try:
+        done = subprocess.run(['git', 'var', 'GIT_AUTHOR_IDENT'], cwd=cwd or None, capture_output=True,
+                              stdin=subprocess.DEVNULL, timeout=3)
+    except (OSError, subprocess.SubprocessError):
+        return ''
+    return done.stdout.decode('utf-8', 'replace') if done.returncode == 0 else ''
+
+
+def identity_verdict(command, cwd, ask=configured_author):
+    """None, or why this `git commit` would name an AI as author or co-author.
+
+    A commit belongs to the person the session works for (values file, "Commit
+    authorship"); on GitHub an AI author or co-author line also shows up as a second
+    contributor. Checked: the AI lines Claude Code appends to a message, and the author
+    the commit would get - from --author, from GIT_AUTHOR_* set in the command, else from
+    git itself. A commit that keeps an earlier commit's author (--amend, -C ...) and one
+    whose message is not on the command line (-F, an editor) are not judged."""
+    try:
+        parts = list(Reader(command).commands())
+    except Unreadable:
+        return None
+    if not parts or parts[-1][1] != 'HERE' or git_subcommand(parts[-1][0]) != 'commit':
+        return None
+    if AI_TRAILER.search(command):
+        return ('its message carries an AI attribution line (Co-Authored-By for an AI, a '
+                '"Generated with" line or a session link): remove those lines')
+    words = command.split()
+    option = AUTHOR_OPTION.search(command)
+    if option:
+        author = next(group for group in option.groups() if group is not None)
+    else:
+        if any(word in AUTHOR_KEEPERS for word in words) and '--reset-author' not in words:
+            return None
+        given = {}
+        for part_words, _ in parts:
+            for word in part_words:
+                found = re.match(r'GIT_AUTHOR_(NAME|EMAIL)=(.*)', word)
+                if found:
+                    given[found.group(1)] = found.group(2)
+        author = (' '.join(f'{given.get("NAME", "")} <{given.get("EMAIL", "")}>'.split())
+                  if given else ask(cwd))
+    if AI_IDENTITY.search(author):
+        return (f'its author would be an AI identity ({author.strip()[:80]}): pass '
+                f'--author="Name <email>" of the person this session works for (earlier commits '
+                f'in `git log` name them; ask once if nothing does)')
+    return None
+
+
+def deny(reason):
+    print(json.dumps({'hookSpecificOutput': {
+        'hookEventName': 'PreToolUse', 'permissionDecision': 'deny',
+        'permissionDecisionReason': f'Conductor commit guard: nothing was run. {reason}'}}))
+
+
 def main():
+    import os
     try:
         payload = json.loads(sys.stdin.read() or '{}')
         if payload.get('tool_name') != 'Bash':
@@ -317,12 +388,14 @@ def main():
             return 0
         reason = verdict(command)
         if reason:
-            print(json.dumps({'hookSpecificOutput': {
-                'hookEventName': 'PreToolUse', 'permissionDecision': 'deny',
-                'permissionDecisionReason': (
-                    f'Conductor commit guard: nothing was run. {reason}. Run that step as its own '
-                    f'command and read its result first, or join every step to the git command '
-                    f'with "&&" and no pipe (or after "set -o pipefail").')}}))
+            deny(f'{reason}. Run that step as its own command and read its result first, or join '
+                 f'every step to the git command with "&&" and no pipe (or after "set -o pipefail").')
+            return 0
+        if os.environ.get('CONDUCTOR_COMMIT_IDENTITY', '1') != '0':
+            cwd = payload.get('cwd') if isinstance(payload.get('cwd'), str) else None
+            reason = identity_verdict(command, cwd)
+            if reason:
+                deny(f'This commit is refused because {reason}.')
     except Exception:  # noqa: BLE001 - this helper never blocks a command by breaking
         pass
     return 0

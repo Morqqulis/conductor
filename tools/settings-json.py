@@ -29,7 +29,7 @@ import tempfile
 OWNED_SCRIPT = re.compile(
     r"(?:^|/)conductor/(?:"
     r"hooks/(?:session-start|lessons-inject|subagent-start|user-prompt)\.(?:sh|ps1)|"
-    r"hooks/(?:pre-edit-snapshot|post-edit-check)\.sh|"
+    r"hooks/(?:pre-edit-snapshot|post-edit-check|commit-guard)\.sh|"
     r"hooks/test-run-journal\.sh|hooks/pre-commit-gate\.ps1|"
     r"adapters/(?:cursor|antigravity)/gate\.ps1)$|"
     r"(?:^|/)(?:\.cursor|\.agents)/conductor/gate\.ps1$"
@@ -271,6 +271,11 @@ def install(data: dict, conductor_dir: str, shell: str) -> None:
         add(event, {"matcher": "Bash", "hooks": [cmd("test-run-journal.sh")]})
     add("PreToolUse", {"matcher": EDIT_MATCHER, "hooks": [cmd("pre-edit-snapshot.sh")]})
     add("PostToolUse", {"matcher": EDIT_MATCHER, "hooks": [cmd("post-edit-check.sh")]})
+    # The commit guard (runtime/hooks/commit_guard.py) is the one hook that can refuse a
+    # command: a `git commit` / `git push` joined to an earlier step so that the step's
+    # failure cannot stop it. Installs from before it lack this entry; like the edit rituals,
+    # the default audit accepts that and the exact audit registers it on the next update.
+    add("PreToolUse", {"matcher": "Bash", "hooks": [cmd("commit-guard.sh")]})
 
 
 def audit(data: dict, conductor_dir: str, shell: str, exact: bool = False) -> list[str]:
@@ -296,6 +301,7 @@ def audit(data: dict, conductor_dir: str, shell: str, exact: bool = False) -> li
         ("PostToolUseFailure", {"matcher": "Bash", "hooks": [cmd("test-run-journal.sh")]}, False),
         ("PreToolUse", {"matcher": EDIT_MATCHER, "hooks": [cmd("pre-edit-snapshot.sh")]}, True),
         ("PostToolUse", {"matcher": EDIT_MATCHER, "hooks": [cmd("post-edit-check.sh")]}, True),
+        ("PreToolUse", {"matcher": "Bash", "hooks": [cmd("commit-guard.sh")]}, True),
     ]
 
     hooks = data.get("hooks")

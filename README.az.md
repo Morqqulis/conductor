@@ -219,6 +219,15 @@ və Windows üçün Git onu gətirir); o olmadıqda, məsələn adi macOS-da, on
 
 Yararsız dəyər standart hədd deməkdir.
 
+**Kommit qoruması.** Terminalda `git commit` və ya `git push` olan hər əmrdən əvvəl
+Conductor əmr sətrini oxuyur və kommitdən əvvəlki addım onu dayandırmadan uğursuz ola
+bilərsə, imtina edir: `yoxlama; git commit` (nöqtəli vergül kommiti istənilən nəticədə işə
+salır), `yoxlama | tail -3 && git commit` (`&&` yoxlamanın deyil, `tail`-in nəticəsini
+görür), `yoxlama || true; git commit`. İmtinada addım və səbəb göstərilir; düzəliş həmişə
+eynidir - addımı ayrıca əmr kimi işə salıb nəticəsinə baxmaq və ya hər şeyi konveyersiz
+`&&` ilə birləşdirmək. Qoruma heç nə işə salmır və layihəni tanımır; oxuya bilmədiyi əmri
+(`if`, dövr, iç-içə qabıq) buraxır. Söndürmək üçün `CONDUCTOR_COMMIT_GUARD=0` təyin edin.
+
 ### İstənilən qovluqdan quraşdırma, yeniləmə və silinmə
 
 Qlobal əmr `~/.local/bin` daxilindədir (Windows: `conductor.cmd`).
@@ -497,6 +506,12 @@ Ardıcıllıq və əmrlər: [yaddaşın bərpası](docs/memory-recovery.md) (rus
 
 Dərslərə qulluq üçün mənbə kodunun surəti də lazım deyil: quraşdırıcı runtime yanında
 `memory/migrate-lessons.sh` yerləşdirir; qayda `playbooks/distill.md` faylındadır.
+Hər sessiya öz dərslərini istənilən layihədə özü yazır və yerləşdirir. Təkrarlanan dərs
+qaydaya namizəddir: qaydalar yalnız Conductor mənbə kodunda dəyişir, ona görə sessiya onu
+axtarır (`CONDUCTOR_SOURCE` dəyişəni və ya Conductor qovluğundakı `source-checkout` faylı;
+tapmasa, mənbənin harada olduğunu bir dəfə soruşur və cavabı yadda saxlayır). Tapsa, dərsi
+özü qaydaya çevirir; bu kompüterdə mənbə yoxdursa, namizədi Conductor qovluğundakı
+`rule-candidates.md` faylına qoyur, mənbəsi olan sessiya onu oradan götürür.
 Sessiyanın əvvəlində son qeydlər deyil, yaddaşın ünvanları verilir. Tapşırıq məlum olduqda
 agent Python 3 vasitəsilə mütləq yolla `memory/recall.py --query "tapşırıq terminləri"`
 işlədir; lazımi jurnal `--ledger` ilə seçilir. Təlimat: `memory/recall.md`.

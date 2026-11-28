@@ -134,6 +134,31 @@ class SettingsJsonTest(unittest.TestCase):
             self.assertEqual(len(entries), 1, f"expected exactly one {event} entry running {script}")
             self.assertEqual(entries[0].get("matcher"), "Edit|Write|MultiEdit|NotebookEdit")
         self.assertEqual(len(hooks["PostToolUse"]), 2, "PostToolUse: the journal and the syntax check")
+        # The commit guard: before Bash calls only (it reads a command line, nothing else).
+        guard = [e for e in hooks["PreToolUse"] if "commit-guard.sh" in json.dumps(e)]
+        self.assertEqual(len(guard), 1, "expected exactly one PreToolUse entry running commit-guard.sh")
+        self.assertEqual(guard[0].get("matcher"), "Bash")
+        self.assertEqual(len(hooks["PreToolUse"]), 2, "PreToolUse: the snapshot and the commit guard")
+
+    def test_an_install_from_before_the_commit_guard_passes_the_default_audit_only(self):
+        # The one case here that imports the module: the updater calls audit() the same way,
+        # and the two audit modes are not reachable through the command line.
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("settings_json", TOOL)
+        MODULE = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(MODULE)
+        self.assertEqual(self.install().returncode, 0)
+        data = read_json(self.path)
+        data["hooks"]["PreToolUse"] = [e for e in data["hooks"]["PreToolUse"]
+                                       if "commit-guard.sh" not in json.dumps(e)]
+        self.assertEqual(MODULE.audit(data, CONDUCTOR_DIR, "bash"), [],
+                         "an update run by the older updater must not roll back")
+        exact = MODULE.audit(data, CONDUCTOR_DIR, "bash", exact=True)
+        self.assertTrue(any("'Bash'" in error and "PreToolUse" in error for error in exact), exact)
+        MODULE.install(data, CONDUCTOR_DIR, "bash")
+        self.assertEqual(MODULE.audit(data, CONDUCTOR_DIR, "bash", exact=True), [])
+        self.assertEqual(MODULE.strip(data), 9)  # every Conductor command leaves, the guard included
+        self.assertNotIn("hooks", data)
 
     # (2) install-hooks then strip-hooks is a round trip: foreign data is untouchable.
     def test_strip_after_install_round_trips_foreign_data(self):
@@ -440,7 +465,7 @@ class SettingsJsonTest(unittest.TestCase):
                       "PostToolUse", "PostToolUseFailure", "PreToolUse"):
             ours = [e for e in hooks.get(event, []) if is_conductor_entry(e)]
             self.assertEqual(
-                len(ours), 2 if event == "PostToolUse" else 1,
+                len(ours), 2 if event in ("PostToolUse", "PreToolUse") else 1,
                 f"{event} holds {len(ours)} conductor entries after two installs; "
                 "a second install must replace the first, not stack on top of it",
             )

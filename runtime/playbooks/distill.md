@@ -25,16 +25,28 @@ the curated store is `lessons/` with `INDEX.md`. Respect a configured lesson-pat
    such instead of silently erasing their history; rebuild the index after curated edits
    by running the utility again. Report filed/retained entries and the backup location.
 
-## Graduate a rule — only with the Conductor source checkout
+## Graduate a rule — from THIS session, in the Conductor source checkout
 
-Recurring lessons are CANDIDATES, not automatic additions to every session's rules.
-Keep them filed even when graduation is deferred. Installed memory maintenance needs
-neither a source checkout nor a commit/push.
+Capture and filing never wait for anybody: every session appends its own lessons and files
+them as above, with neither a source checkout nor a commit/push. Never send the owner to
+another session to have lessons recorded or sorted.
+Recurring lessons are CANDIDATES, not automatic additions to every session's rules; they
+stay filed whatever happens to the candidate.
 
-With the source checkout available, apply the core's control-group method to the candidate.
+Find the checkout before calling it absent: `$CONDUCTOR_SOURCE`, else the one line in
+`<conductor home>/source-checkout`. Neither -> ask the owner ONCE where the Conductor
+source lives on this machine and write the answer there (`none` when it does not).
+- Present -> graduate now, as its own unit IN that directory (its CLAUDE.md and decisions
+  apply; a guard a program can enforce beats one more line of text). First read
+  `<conductor home>/rule-candidates.md` and take what waits there too.
+- Absent (`none`, a cloud session, somebody else's install) -> append the candidate to
+  `<conductor home>/rule-candidates.md` as a brief that stands alone: the incidents with
+  dates, the proposed rule or guard, where it belongs. Report it once, as filed - not as an
+  errand for the owner. A graduated or declined candidate is removed from that file.
+
+In the checkout, apply the core's control-group method to the candidate.
 Measure current limits with `bash qa/lint.sh` before editing. Change `runtime/` or
 `adapters/core-body.md` sources, never a live installed rule. Build affected digests with
 `bash tools/build-digests.sh`; run applicable checks and lint, then deploy and compare
 the installed files with their rendered sources. Commit/push follows the user's authority.
-Without that checkout, report the filed candidate as deferred; don't invent missing
-`qa/`, `tools/` or installer paths inside the runtime.
+Never invent missing `qa/`, `tools/` or installer paths inside the runtime.

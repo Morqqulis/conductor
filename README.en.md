@@ -218,6 +218,16 @@ without one, as on a stock macOS, they run with no limit:
 
 An unusable value means the default limit.
 
+**Commit guard.** Before every terminal command that holds `git commit` or `git push`,
+Conductor reads the command line and refuses it when a step before the commit can fail
+without stopping it: `check; git commit` (the semicolon runs the commit whatever happened),
+`check | tail -3 && git commit` (`&&` sees the result of `tail`, not of the check),
+`check || true; git commit`. The refusal names the step and the reason; the fix is always
+the same - run the step as its own command and read its result, or join everything with
+`&&` and no pipe. The guard runs nothing and knows no project; a command it cannot follow
+(`if`, a loop, a nested shell) is let through. To turn it off, set
+`CONDUCTOR_COMMIT_GUARD=0`.
+
 ### Install, update and remove from any directory
 
 The global command lives in `~/.local/bin` (`conductor.cmd` on Windows).
@@ -492,6 +502,13 @@ Sequence and commands: [memory recovery guide](docs/memory-recovery.md) (Russian
 
 Lesson maintenance also works without a source checkout: the installer ships
 `memory/migrate-lessons.sh` beside runtime; follow `playbooks/distill.md`.
+Every session records and files its own lessons, in any project. A recurring lesson is a
+candidate for a rule: rules change only in the Conductor source, so the session looks for
+it (the `CONDUCTOR_SOURCE` variable or the `source-checkout` file in the Conductor folder;
+not found - it asks once where the source lives and remembers the answer). Found - it turns
+the lesson into a rule itself; no source on this computer - it puts the candidate into
+`rule-candidates.md` in the Conductor folder, where a session that has the source picks it
+up.
 Session startup supplies memory locations, not a selection of recent entries. Once the
 task is known, the agent runs `memory/recall.py --query "task terms"` through Python 3
 using its absolute path and `--ledger` for the intended inbox. See `memory/recall.md`.

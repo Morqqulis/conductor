@@ -47,7 +47,7 @@ script and language) were identical before/after; foreign settings preserved. Ru
 and global rules were snapshotted outside the public Git set. Installed conductor status
 reports claude/global/values, Russian. Bootstrap revision is null, not a claimed release.
 
-Published implementation: main 5a507120731fe70c5dd7e83b5df6f8cdc6b81f10.
+Published implementation: main 31f5c9429510a8537a21355e071fed4045249b7f.
 The final bootstrap delivered the two acceptance fixes, then the installed Windows CLI
 ran from the normal Windows environment, outside the repository, against official GitHub:
 - conductor update --check: exit 0, one state file planned; installed bytes unchanged.

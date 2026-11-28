@@ -21,7 +21,7 @@ import tempfile
 SOURCE = Path(__file__).resolve().parents[1]
 ADAPTERS = {"cursor": (".cursor", "conductor-core.mdc"),
             "antigravity": (".agents", "conductor-core.md")}
-# Last shipped gates before retirement (6f1d543^), SHA-256 of complete LF content.
+# Last shipped gates before retirement (5d32a57^), SHA-256 of complete LF content.
 LEGACY = {"cursor": "e2515d88fa9deb29c018fa18638bba8f7914db467396150f952ed93f67143cc8",
           "antigravity": "7e3abb6c307dda4fa02d4bdb6944c32d59780faf2479faf93fe9970feaa259d8"}
 

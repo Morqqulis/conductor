@@ -447,7 +447,7 @@ A/B benchmark completed (measurement isolation).
   chained foreign hook veto aborts with marker surviving in main worktree and via the
   common hooks dir from a linked worktree. Full design, verified list, and named limits:
   `docs/superpowers/plans/2026-07-09-portability.md`. HANDOFF.md was retired by the user
-  (a2d1ce0); the plan doc + this record are the session-transition state now.
+  (17475e0); the plan doc + this record are the session-transition state now.
 - **2026-07-09 (phase 2, Cursor adapter)**: BUILT and offline-verified; live probe pending
   (needs the user to drive Cursor). `adapters/cursor/` (alwaysApply digest of core +
   beforeShellExecution gate, same segment-scan matchers and `--git-path` marker protocol

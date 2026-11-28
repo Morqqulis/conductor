@@ -8,8 +8,8 @@ import tempfile
 
 from transaction import plain, read
 
-# SHA-256 of full LF-normalized originals. Gate files: 6f1d543^;
-# the other PowerShell hooks: 2140331^. Keys are the complete target allowlist.
+# SHA-256 of full LF-normalized originals. Gate files: 5d32a57^;
+# the other PowerShell hooks: 84751dd^. Keys are the complete target allowlist.
 LEGACY_HASHES = {
     'hooks/pre-commit-gate.ps1': '873ad10363aee668d1bd547ce6ab8dedce9078a58e6f004c7e77be40ff5d2ab5',
     'hooks/lessons-inject.ps1': '0f02b7b50b429e584f6048261d6ad0e212bc67d1cb4423a396dd7fe4a6a74879',

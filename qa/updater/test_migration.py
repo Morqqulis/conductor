@@ -32,7 +32,7 @@ class MigrationTests(unittest.TestCase):
         self.env.start()
         self.addCleanup(self.env.stop)
 
-    def old_install(self, ref='f7584d0', reply='Russian', scopes=('claude', 'global'), windows=False):
+    def old_install(self, ref='2f64063', reply='Russian', scopes=('claude', 'global'), windows=False):
         for key, text in FIXTURES[ref].items():
             if key in ('codex', 'antigravity', 'cursor') or key.startswith('legacy/adapters/'):
                 if 'global' not in scopes:
@@ -47,7 +47,7 @@ class MigrationTests(unittest.TestCase):
             if windows:
                 raw = b'\xef\xbb\xbf' + raw.replace(b'\n', b'\r\n')
             write(self.paths.target(key), raw, 0o755 if key.endswith('.sh') else 0o644)
-        if ref == '1caf9a6':
+        if ref == '517c296':
             write(self.paths.target('language'), (reply + '\n').encode())
         if 'claude' in scopes:
             extension = 'ps1' if 'runtime/hooks/session-start.ps1' in FIXTURES[ref] else 'sh'
@@ -88,7 +88,7 @@ class MigrationTests(unittest.TestCase):
         self.assertFalse(self.paths.target('launcher').exists())
 
     def test_later_bash_versions_and_languages_then_regular_update(self):
-        for ref, reply in (('2140331', 'Russian'), ('1caf9a6', 'English'), ('1caf9a6', 'Azerbaijani')):
+        for ref, reply in (('84751dd', 'Russian'), ('517c296', 'English'), ('517c296', 'Azerbaijani')):
             with self.subTest(ref=ref, reply=reply):
                 self.paths = Paths(self.root / ref / reply / 'config', self.root / ref / reply / 'profile')
                 self.paths.profile.mkdir(parents=True)
@@ -101,7 +101,7 @@ class MigrationTests(unittest.TestCase):
                 self.assertEqual(load_state(self.paths)['revision'], 'a' * 40)
 
     def test_global_only_powershell_language_without_saved_choice(self):
-        self.old_install('0597e52', 'Azerbaijani', ('global',), windows=True)
+        self.old_install('44755f9', 'Azerbaijani', ('global',), windows=True)
         self.assertEqual(language(self.paths), 'Azerbaijani')
         plan = self.plan(language(self.paths), ('global',))
         apply_install(self.paths, plan, plan.scopes)
@@ -111,13 +111,13 @@ class MigrationTests(unittest.TestCase):
     def test_known_translations_are_owned_not_mistaken_for_personal_values(self):
         from migration import recognizes
         for reply in ('Russian', 'English', 'Azerbaijani'):
-            self.old_install('1caf9a6', reply)
+            self.old_install('517c296', reply)
             for key in ('codex', 'antigravity', 'cursor', 'claude-values'):
                 with self.subTest(reply=reply, key=key):
                     self.assertTrue(recognizes(key, read(self.paths.target(key))[0], self.paths))
 
     def test_shell_migrates_without_language_flag_and_uninstalls(self):
-        self.old_install('0597e52', 'English')
+        self.old_install('44755f9', 'English')
         env = dict(os.environ, CONDUCTOR_PYTHON=sys.executable, HOME=str(self.paths.profile),
                    USERPROFILE=str(self.paths.profile), CLAUDE_CONFIG_DIR=str(self.paths.config))
         env.pop('BASH_ENV', None)
@@ -134,7 +134,7 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual(read(self.paths.target('lesson-inbox'))[0], b'private inbox\n')
 
     def test_migration_keeps_old_components_and_personal_values(self):
-        self.old_install('1caf9a6', 'English')
+        self.old_install('517c296', 'English')
         write(self.paths.target('claude-values'), b'my own CLAUDE instructions')
         plan = self.plan('English', ('global',))
         self.assertIn('claude', plan.scopes)
@@ -144,7 +144,7 @@ class MigrationTests(unittest.TestCase):
         self.assertNotIn('claude-values', load_state(self.paths)['files'])
 
     def test_modified_runtime_or_global_rules_refuse_without_writes(self):
-        self.old_install('1caf9a6')
+        self.old_install('517c296')
         for key in ('runtime/core.md', 'runtime/playbooks/debugging.md', 'codex'):
             with self.subTest(key=key):
                 original = read(self.paths.target(key))
@@ -178,7 +178,7 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual(self.snapshot(), before)
 
     def test_old_flat_cursor_and_nested_antigravity_hooks_retired_without_foreign_loss(self):
-        self.old_install('51242c2')
+        self.old_install('3d21bd0')
         def command(tool):
             target = self.paths.target('legacy/adapters/' + tool + '/gate.ps1')
             return f'powershell -NoProfile -ExecutionPolicy Bypass -File "{target}"'
@@ -196,7 +196,7 @@ class MigrationTests(unittest.TestCase):
         self.assertFalse(self.paths.target('legacy/adapters/cursor/gate.ps1').exists())
 
     def test_conflicting_legacy_languages_require_explicit_choice(self):
-        self.old_install('0597e52', 'English')
+        self.old_install('44755f9', 'English')
         raw, mode = read(self.paths.target('codex'))
         write(self.paths.target('codex'), raw.replace(b'Answer in English', b'Answer in Azerbaijani'), mode)
         before = self.snapshot()
@@ -208,7 +208,7 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual(language(self.paths), 'Azerbaijani')
 
     def test_unknown_file_is_not_adopted_and_backup_failure_leaves_old_install(self):
-        self.old_install('1caf9a6')
+        self.old_install('517c296')
         unknown = self.paths.runtime / 'hooks/personal-hook.sh'
         write(unknown, b'personal-hook')
         plan = self.plan()
@@ -221,7 +221,7 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual(read(unknown)[0], b'personal-hook')
 
     def test_lone_modified_global_rule_is_not_mistaken_for_first_install(self):
-        raw = FIXTURES['0597e52']['codex'].encode() + b'\nmy private addition\n'
+        raw = FIXTURES['44755f9']['codex'].encode() + b'\nmy private addition\n'
         write(self.paths.target('codex'), raw)
         before = self.snapshot()
         with self.assertRaisesRegex(ValueError, 'unmanaged'):
@@ -230,7 +230,7 @@ class MigrationTests(unittest.TestCase):
 
     def test_compound_legacy_commands_and_foreign_gate_entries_survive(self):
         from migration import retire_settings
-        self.old_install('51242c2')
+        self.old_install('3d21bd0')
         command = ('powershell -NoProfile -ExecutionPolicy Bypass -File "' +
                    str(self.paths.target('legacy/adapters/antigravity/gate.ps1')) + '"')
         foreign = {'type': 'command', 'command': command + ' ; personal-tool'}

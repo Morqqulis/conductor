@@ -12,7 +12,7 @@ from pathlib import Path
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
-CUTOFF = '1caf9a64888b4d7f90462f8aa64f9209e0e5f1bd'
+CUTOFF = '517c29667cd1f0c14c17809eff8348dde87ad654'
 HEADING = '# Conductor Core (global rules)\n\n'
 PS_MEMORY = ('At session start, read the top 10 lines of `~/.claude/conductor/lessons.md` - the\n'
              'lessons ledger shared by every AI tool on this machine. The capture rule below\n'
@@ -89,6 +89,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--fixtures', action='store_true')
     args = parser.parse_args()
-    value = ({ref: installation(ref) for ref in ('f7584d0', '51242c2', '0597e52', '2140331', '1caf9a6')}
+    value = ({ref: installation(ref) for ref in ('2f64063', '3d21bd0', '44755f9', '84751dd', '517c296')}
              if args.fixtures else catalog())
     print(json.dumps(value, ensure_ascii=True, indent=2, sort_keys=True))

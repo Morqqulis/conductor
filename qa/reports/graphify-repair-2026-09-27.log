@@ -1,7 +1,7 @@
 Graphify semantic refresh repair — 2026-09-27
 
 Status: verified and published to graphify-out; limitations below remain explicit.
-Baseline: commit 2def307; graph 1437 nodes / 2798 edges.
+Baseline: commit d3a480b; graph 1437 nodes / 2798 edges.
 Reproduction: the rejected previous CLI extraction cache contains only 7 CHANGELOG
 nodes versus 49 in the baseline, before build_merge. Several referenced files were
 misattributed to their own paths rather than to the document that mentioned them.

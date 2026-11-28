@@ -38,7 +38,7 @@ Observed regressions and controls:
   corrected so the intended backslash actually reaches the parser.
 
 Live external boundaries (isolated task directories, NOT the user's installation):
-- Official Conductor archive downloaded for c113cc28b0327b9be592efa53897744fbf3cf102:
+- Official Conductor archive downloaded for 9694dc14bf92a3d8d6ba8b688c9e8d440b905dd0:
   335 extracted files, no .git directory.
 - tools/companion-download.py downloaded an official checksum-verified RTK release;
   downloaded executable --version returned rtk 0.50.0, exit 0.

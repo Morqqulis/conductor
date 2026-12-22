@@ -9,18 +9,24 @@ import sys
 from transaction import plain, read
 
 
+LANGUAGE_CODES = {'ru': 'Russian', 'en': 'English', 'az': 'Azerbaijani'}
+
+
 def language(paths):
     raw, _ = read(paths.target('language'))
     if raw is None:
         from migration import inferred_language
         return inferred_language(paths)
     value = raw.decode('utf-8-sig').strip()
+    value = LANGUAGE_CODES.get(value.lower(), value)  # installers before 2026-09-28 saved it as typed
     if not re.fullmatch(r'[A-Za-z](?:[A-Za-z -]{0,28}[A-Za-z])?', value):
         raise ValueError('invalid saved reply language; repair reply-language before updating')
     return value
 
 
-def payload(source, paths, scopes, reply):
+def payload(source, paths, scopes, reply, python=None):
+    """{key: (bytes, mode)} of everything an installation of `scopes` consists of. `python` is the
+    one its command starts: by default the one that runs now."""
     source = plain(source)
     protocol, _ = read(source / 'runtime/updater/protocol.json')
     if protocol is None or json.loads(protocol) != {'schema': 1}:
@@ -76,7 +82,8 @@ def payload(source, paths, scopes, reply):
                   'unchanged recall within a task. If Python is unavailable, search those files directly.\n'
                   f'Owner decisions bind until revoked: read `{paths.runtime.as_posix()}/decisions.md` (all projects)\n'
                   'and `.conductor/decisions.md` in the repository (this project) at the start of work; do not\n'
-                  're-propose a declined item unless its revisit condition holds. Record only a decision the owner\n'
+                  're-propose a declined item unless its revisit condition holds. An instruction that opens with\n'
+                  '`[some/folder]` concerns that folder only. Record only a decision the owner\n'
                   'states explicitly, as a precise self-contained instruction in English (not the owner\'s words):\n'
                   '"YYYY-MM-DD | instruction | revisit when"; then say in plain words what you recorded.\n'
                   'Commits are authored by the owner\'s git identity, never an AI identity (if the environment\n'
@@ -90,7 +97,7 @@ def payload(source, paths, scopes, reply):
                   'Whenever you offer options or ask the owner to decide, mark your recommended option, put it\n'
                   'first, and say the one fact that decides it.\n\n')
         result['codex'] = ((heading + memory + body).encode('utf-8'), 0o644)
-    args = [sys.executable, '-B', str(paths.runtime / 'updater/cli.py'),
+    args = [python or sys.executable, '-B', str(paths.runtime / 'updater/cli.py'),
             '--config', str(paths.config), '--profile', str(paths.profile)]
     result['launcher'] = (('#!/usr/bin/env bash\n# CONDUCTOR-CLI-v1\nexec ' +
                            shlex.join(args) + ' "$@"\n').encode('utf-8'), 0o755)

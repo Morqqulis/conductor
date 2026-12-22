@@ -5,10 +5,10 @@ import os
 from pathlib import Path
 import re
 
-from installation import UpdatePlan, encode, load_state, prepare, record, verify
+from installation import UpdatePlan, encode, load_state, prepare, record, unmanaged, verify
 from legacy import plan_legacy
 from migration import retire_settings
-from payload import payload
+from payload import LANGUAGE_CODES, payload
 from recovery import unique_object
 from transaction import Transaction, read, write
 
@@ -45,7 +45,7 @@ def save_replaced(paths, plan, backup):
 
 
 def prepare_install(paths, source, scopes, reply, skip_values, revision, replace_modified=False):
-    reply = {'ru': 'Russian', 'en': 'English', 'az': 'Azerbaijani'}.get(reply.lower(), reply)
+    reply = LANGUAGE_CODES.get(reply.lower(), reply)
     if not re.fullmatch(r'[A-Za-z](?:[A-Za-z -]{0,28}[A-Za-z])?', reply):
         raise ValueError('invalid reply language')
     if revision is not None and not re.fullmatch(r'[a-f0-9]{40}', revision):
@@ -102,9 +102,12 @@ def prepare_install(paths, source, scopes, reply, skip_values, revision, replace
     for key, value in desired.items():
         current = observed.setdefault(key, read(paths.target(key)))
         if key not in previous['files'] and current[0] is not None and current[0] != value[0]:
-            if migrating or key != 'claude-values':
-                raise ValueError(f'unmanaged file would be overwritten: {key}')
-            print(f'WARNING: replacing existing {paths.target(key)}; verified transaction backup will preserve it.')
+            if key == 'claude-values' and not migrating:
+                print(f'WARNING: replacing existing {paths.target(key)}; verified transaction backup will preserve it.')
+            elif not replace_modified or key == 'claude-values':
+                raise unmanaged(paths, key)
+            elif key not in replaced:
+                replaced.append(key)
         stage(key, value)
     for key in previous['files'].keys() - owned.keys():
         if not key.startswith('launch/'):

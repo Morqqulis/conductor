@@ -66,20 +66,24 @@ class Paths:
         self.runtime = self.config / "conductor"
         self.backups = self.profile / ".local/state/conductor/updates"
 
+    def named(self, key):
+        """The path of a file with a key of its own, exactly as written; None for the others."""
+        return {"state": self.runtime / "install-state.json", "language": self.runtime / "reply-language",
+                "settings": self.config / "settings.json", "claude-values": self.config / "CLAUDE.md",
+                "cursor-settings": self.profile / '.cursor/hooks.json',
+                "antigravity-settings": self.profile / '.gemini/config/hooks.json',
+                "lesson-inbox": self.runtime / 'lessons.md',
+                "gitconfig": self.profile / '.gitconfig',
+                "gitconfig-xdg": self.profile / '.config/git/config',
+                "codex": self.profile / ".codex/AGENTS.md", "antigravity": self.profile / ".gemini/AGENTS.md",
+                "cursor": self.runtime / "adapters/cursor/conductor-core.mdc",
+                "launcher": self.profile / ".local/bin/conductor",
+                "launcher.cmd": self.profile / ".local/bin/conductor.cmd"}.get(key)
+
     def target(self, key):
-        fixed = {"state": self.runtime / "install-state.json", "language": self.runtime / "reply-language",
-                 "settings": self.config / "settings.json", "claude-values": self.config / "CLAUDE.md",
-                 "cursor-settings": self.profile / '.cursor/hooks.json',
-                 "antigravity-settings": self.profile / '.gemini/config/hooks.json',
-                 "lesson-inbox": self.runtime / 'lessons.md',
-                 "gitconfig": self.profile / '.gitconfig',
-                 "gitconfig-xdg": self.profile / '.config/git/config',
-                 "codex": self.profile / ".codex/AGENTS.md", "antigravity": self.profile / ".gemini/AGENTS.md",
-                 "cursor": self.runtime / "adapters/cursor/conductor-core.mdc",
-                 "launcher": self.profile / ".local/bin/conductor",
-                 "launcher.cmd": self.profile / ".local/bin/conductor.cmd"}
-        if key in fixed:
-            return plain(fixed[key])
+        """The path to read or write for `key`; a link anywhere on the way is refused."""
+        if self.named(key):
+            return plain(self.named(key))
         if isinstance(key, str) and re.fullmatch(r'launch/[a-f0-9]{64}\.cmd', key):
             return plain(self.backups.parent / key)
         if not isinstance(key, str) or "\\" in key or ":" in key:

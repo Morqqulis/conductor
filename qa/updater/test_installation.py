@@ -146,6 +146,14 @@ class InstallationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'protocol'):
             self.api.prepare(self.paths, self.source, 'd' * 40)
 
+    def test_a_language_saved_as_a_short_code_still_gives_full_names_in_the_rules(self):
+        self.install(['global'])
+        for code, name in (('ru', b'Russian'), ('EN', b'English'), ('az', b'Azerbaijani')):
+            with self.subTest(code=code):
+                self.paths.target('language').write_text(code + '\n', encoding='utf-8')
+                self.api.apply_update(self.paths, self.api.prepare(self.paths, self.source, 'c' * 40))
+                self.assertIn(b'Answer in ' + name, self.paths.target('codex').read_bytes())
+
     def test_corrupt_state_or_language_fail_closed(self):
         self.install(['global'])
         state_path = self.paths.target('state')

@@ -5,6 +5,7 @@ from contextlib import ExitStack, nullcontext
 import json
 import os
 from pathlib import Path
+import platform
 import sys
 import subprocess
 import tempfile
@@ -15,6 +16,36 @@ from lock import exclusive
 from source import fetch
 from recovery import pending, recover
 from companions import sync
+
+
+def kept_lessons(config):
+    """Which of the two places in the installation's folder hold lessons: a file with nothing but
+    its heading does not, nor does an emptied folder."""
+    inbox, store = (Path(config) / 'conductor' / name for name in ('lessons.md', 'lessons'))
+    try:
+        lines = inbox.read_text(encoding='utf-8-sig', errors='replace').splitlines()
+    except FileNotFoundError:
+        lines = []
+    except OSError:
+        lines = ['whatever it holds, it is there']
+    return [place.name for place, full in (
+        (inbox, any(line.strip() and not line.lstrip().startswith('#') for line in lines)),
+        (store, any(entry.is_file() for entry in store.rglob('*')))) if full]
+
+
+def nothing_installed(config, kernel=None):
+    """What to say when there is nothing to remove. It names the folder: the usual reason is a
+    shell with another home folder, and "nothing removed" alone reads like success."""
+    text = f'Nothing removed: Conductor is not installed in {config}.'
+    lessons = kept_lessons(config)
+    if lessons:
+        text += (f'\nYour lessons are still in {Path(config) / "conductor"} ({", ".join(lessons)}); '
+                 '`uninstall --remove-lessons` deletes them and keeps a copy to restore from.')
+    if 'microsoft' in (kernel or platform.uname().release).lower():
+        text += ('\nThis shell is the Linux inside Windows (WSL), with its own home folder. To remove '
+                 'Conductor from Windows itself, run in PowerShell: conductor uninstall\n'
+                 'If its folder was deleted by hand, that command cannot start: run `bash uninstall.sh` in Git Bash.')
+    return text
 
 
 def report_companions(paths, mode, skip):
@@ -166,17 +197,29 @@ def main(argv=None):
                 from removal import prepare_removal, apply_removal
                 changes = prepare_removal(paths, keep_lessons=not args.remove_lessons)
                 if not changes:
-                    print('No registered global installation; nothing removed.')
+                    print(nothing_installed(paths.config))
                 elif args.dry_run:
                     print(f'DRY RUN: {len(changes)} managed files/settings; nothing changed.')
                 else:
                     backup = apply_removal(paths, changes)
-                    print(f'Conductor removed. Backup: {backup}')
+                    done = ('Conductor removed.' if changes.scopes else
+                            'Part of what was left of Conductor is removed, the rest is named below.'
+                            if changes.left or changes.unread else 'What was left of Conductor is removed.')
+                    print(f'{done} Backup: {backup}')
                     print('Independent tools, personal CLAUDE.md, project rules and other private files were retained.')
-                    if not args.remove_lessons:
+                    if kept_lessons(paths.config):
                         print(f'Lessons kept at {paths.runtime}.')
                     print('To restore, use a complete Conductor source copy:')
-                    print(f'python runtime/updater/cli.py --config "{paths.config}" --profile "{paths.profile}" rollback --backup "{backup}"')
+                    python = 'python' if os.name == 'nt' else 'python3'  # the usual names; Ubuntu has no "python"
+                    print(f'{python} runtime/updater/cli.py --config "{paths.config}" --profile "{paths.profile}" rollback --backup "{backup}"')
+                if changes.left:
+                    print('Not removed, because they differ from what this version of Conductor installs: another '
+                          'version wrote them, you changed them, or another Conductor here uses them. Delete them '
+                          'yourself if nothing in them is yours or in use:')
+                    print(*(f'  {path}' for path in changes.left), sep='\n')
+                if changes.unread:
+                    print('Could not be opened, so look into them yourself:')
+                    print(*(f'  {name}' for name in changes.unread), sep='\n')
             elif args.command == 'prune':
                 from retention import prune
                 prune(paths, args.keep, args.dry_run)

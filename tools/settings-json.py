@@ -181,8 +181,9 @@ def is_ours(entry) -> bool:
     return owns_command(entry)
 
 
-def strip(data: dict) -> int:
-    """Drop conductor leaf hooks from every hook event. Returns how many were removed."""
+def strip(data: dict, ours=owns_hook) -> int:
+    """Drop the leaf hooks that are `ours` (all of Conductor's) from every hook event. Returns how
+    many were removed."""
     hooks = data.get("hooks")
     if not isinstance(hooks, dict):
         return 0
@@ -197,7 +198,7 @@ def strip(data: dict) -> int:
             if not isinstance(entry, dict) or not isinstance(entry.get("hooks"), list):
                 kept.append(entry)
                 continue
-            foreign = [hook for hook in entry["hooks"] if not owns_hook(hook)]
+            foreign = [hook for hook in entry["hooks"] if not ours(hook)]
             removed_from_entry = len(entry["hooks"]) - len(foreign)
             if removed_from_entry == 0:
                 kept.append(entry)

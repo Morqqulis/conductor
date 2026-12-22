@@ -73,6 +73,13 @@ def moved_registration(paths, source, raw):
         return None
 
 
+def unmanaged(paths, key):
+    """The refusal to write over a file that Conductor has no record of, with the way out of it."""
+    return ValueError(f'unmanaged file would be overwritten: {key} ({paths.target(key)}); nothing changed. '
+                      'Conductor has no record of writing it. Move it away, or run the installer with '
+                      '--replace-modified (PowerShell: -ReplaceModified), which saves it as a copy first')
+
+
 def record(payload_files):
     return {key: {'sha256': digest(value[0]), 'mode': value[1]} for key, value in payload_files.items()}
 
@@ -189,7 +196,9 @@ def prepare(paths, source, revision, *, restore_missing=False, replace_modified=
     for key, value in desired.items():
         current = observed.get(key, read(paths.target(key)))
         if key not in state['files'] and current[0] is not None and not (key.startswith('launch/') and current == value):
-            raise ValueError(f'unmanaged file would be overwritten: {key}')
+            if not replace_modified:
+                raise unmanaged(paths, key)
+            replaced.append(key)
         observed[key] = current
         if current[0] != value[0] or (os.name != 'nt' and current[1] != value[1]):
             changes[key] = value

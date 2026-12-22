@@ -169,6 +169,23 @@ class UnifiedTests(unittest.TestCase):
         self.assertIn(str(copies[0].resolve()), output)
         self.run_install()  # nothing is left "modified": the next plain install passes
 
+    def test_rules_left_by_a_deleted_installation_are_named_and_can_be_replaced(self):
+        self.run_install('--language', 'Russian')
+        shutil.rmtree(self.config / 'conductor')
+        rules = self.home / '.gemini/AGENTS.md'
+        mine = b'# Conductor Core\nrules of another version, or mine\n'
+        rules.write_bytes(mine)
+        output = self.run_install(code=1)
+        self.assertIn('unmanaged file would be overwritten: antigravity', output)
+        self.assertIn('AGENTS.md', output)
+        self.assertIn('--replace-modified', output)
+        self.assertEqual(rules.read_bytes(), mine)
+        output = self.run_install('--replace-modified')
+        self.assertNotEqual(rules.read_bytes(), mine)
+        copies = list((self.home / '.local/state/conductor/updates').glob('*/replaced/*'))
+        self.assertEqual([copy.read_bytes() for copy in copies], [mine], output)
+        self.assertIn(str(copies[0].resolve()), output)
+
     def test_replace_modified_without_a_changed_file_saves_no_copy(self):
         self.run_install('--language', 'Russian')
         output = self.run_install('--replace-modified')

@@ -283,15 +283,17 @@ not in those of the PowerShell tool. To turn it off, set `CONDUCTOR_COMMIT_GUARD
 
 The same guard keeps an AI from becoming the author or co-author of a commit (on GitHub
 such a commit lists the AI as a second contributor), in Bash and in PowerShell alike. It refuses a
-`git commit` whose author would be an AI (`Claude <…@anthropic.com>`, as preset in cloud sessions;
-a name set in the command itself is seen too) or whose message holds a `Co-Authored-By` line for an
-AI, a "Generated with" line or a session link, also as one more `-m` or a `--trailer`. The
-refusal says what to do: name the person the session works for as the author
-(`--author="Name <email>"`) and drop those lines. A commit that keeps an earlier commit's
-author (`--amend`) and one whose message comes from a file are not judged. To turn this
-part alone off, set `CONDUCTOR_COMMIT_IDENTITY=0`. To stop Claude Code from adding such
-lines at all, set `"attribution": false` in its settings; personal settings do not reach
-cloud sessions - there the repository itself needs a `.claude/settings.json`.
+`git commit` whose author would be an AI (`Claude <…@anthropic.com>`, as preset in cloud sessions)
+or whose message holds a `Co-Authored-By` line for an AI, a "Generated with" line or a session link,
+also as one more `-m` or a `--trailer`. Every commit of the command is judged by its own options, and
+git itself is asked whose name it would write. The refusal says what to do: name the person the
+session works for as the author (`--author="Name <email>"`) and drop those lines. A commit that keeps
+an earlier commit's author (`--amend`) and one whose message comes from a file are not judged; a
+commit inside a script or `bash -c`, a name held in a variable and the commit git itself makes for
+`git merge` or `git revert` are not seen. To turn this part alone off, set
+`CONDUCTOR_COMMIT_IDENTITY=0` (a person who signs as plain "Claude" needs that too). To stop Claude
+Code from adding such lines at all, set `"attribution": false` in its settings; personal settings do
+not reach cloud sessions - there the repository itself needs a `.claude/settings.json`.
 
 **Run recipe.** To look at its change in the running program, the assistant used to work out every
 time how to start it, where trial data comes from and how to sign in. Now, having walked that path
@@ -301,12 +303,16 @@ passwords or keys, and tells you so in one line. The next conversation finds the
 so do the built-in Claude Code commands `/run` and `/verify`; when a step of it stops working, the
 assistant mends it. A page that only has to be opened and a program of one command need no recipe.
 
-It is not always written: twelve times in thirteen trials; one assistant took the task for too small.
+It is not always written: twelve times in thirteen trials. In six of the twelve the assistant also put
+a small program beside it, up to a hundred-odd lines, that walks the path by itself and takes the
+screenshot. The way to the browser in a recipe may fit only the computer it was written on: on another
+one that step has to be mended, and the recipe itself asks for it.
+
 Claude Code itself guards the `.claude` folder: in auto mode the recipe is written without a question;
 where you give the permissions, it asks about this file even if it accepts other edits at once. Measured
 on an invented site with sign-in by code, the same request: 53, 73 and 89 seconds without a recipe, 34,
 32 and 37 with one. If you do not want such files in a project, tell the assistant: it takes the recipe
-away and records your decision for later conversations.
+away with everything beside it and records your decision for later conversations.
 
 **Independent reviewer.** Before a large or dangerous piece of work is called done, another
 assistant looks at it: it did not see how the work was made, and it gets your request word for word.

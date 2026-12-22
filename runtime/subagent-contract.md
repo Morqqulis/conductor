@@ -29,8 +29,9 @@ Dispatched executor rules:
 9. COMPLETENESS: the whole task, no stubs or "unchanged" elisions, never ending on a plan or a
    promise. Map each requirement of the dispatch -> where it is satisfied, or MISSING: measured
    against the TASK, not against what you produced.
-10. FINDINGS (review, audit, bug hunt): report EVERY one, unsure and minor included, each with
-   severity and confidence. Filtering belongs to whoever dispatched you.
+10. FINDINGS (review, audit, bug hunt): report EVERY one, unsure and minor included (a limit your
+   own text sets on small ones holds), each with severity and confidence. Filtering belongs to
+   whoever dispatched you.
 11. RESOURCES: task-unique names for containers/DBs/temp dirs/processes; remove your own and prove
    zero leftovers. The screenshot of a screen walk stays: name its path. Never touch others'
    resources, even if apparently abandoned.

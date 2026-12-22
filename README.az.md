@@ -289,13 +289,16 @@ alətinin əmrlərində yox. Söndürmək üçün `CONDUCTOR_COMMIT_GUARD=0` tə
 Eyni qoruma həm Bash-da, həm də PowerShell-də süni intellektin kommitin müəllifi və ya
 həmmüəllifi olmasına imkan vermir (GitHub belə kommitdə süni intellekti layihənin ikinci
 iştirakçısı kimi göstərir). Müəllif süni intellekt olacaqsa (`Claude <…@anthropic.com>` - bulud
-sessiyalarında belə olur; əmrin özündə verilən adı da görür) və ya mesajda süni intellekt üçün
-`Co-Authored-By` sətri, «Generated with» sətri və ya sessiya keçidi varsa, o cümlədən ayrıca `-m`
-və ya `--trailer` ilə verilibsə, `git commit` rədd edilir. İmtinada nə etmək lazım olduğu yazılır:
-müəllif kimi sessiyanın işlədiyi insanı göstərmək (`--author="Ad <e-poçt>"`) və həmin sətirləri silmək.
-Əvvəlki kommitin müəllifini saxlayan kommit (`--amend`) və mesajı fayldan gələn kommit
-qiymətləndirilmir. Yalnız bu hissəni söndürmək üçün `CONDUCTOR_COMMIT_IDENTITY=0` təyin
-edin. Claude Code-un belə sətirləri ümumiyyətlə əlavə etməməsi üçün onun ayarlarında
+sessiyalarında belə olur) və ya mesajda süni intellekt üçün `Co-Authored-By` sətri, «Generated with»
+sətri və ya sessiya keçidi varsa, o cümlədən ayrıca `-m` və ya `--trailer` ilə verilibsə, `git commit`
+rədd edilir. Əmrdəki hər kommit öz seçimlərinə görə qiymətləndirilir, kimin adının yazılacağı isə
+git-in özündən soruşulur. İmtinada nə etmək lazım olduğu yazılır: müəllif kimi sessiyanın işlədiyi
+insanı göstərmək (`--author="Ad <e-poçt>"`) və həmin sətirləri silmək. Əvvəlki kommitin müəllifini
+saxlayan kommit (`--amend`) və mesajı fayldan gələn kommit qiymətləndirilmir; skriptin və ya `bash -c`
+əmrinin içindəki kommit, dəyişəndə gizlənmiş ad və git-in birləşdirmə və ya geri qaytarma zamanı özünün
+yaratdığı kommit (`git merge`, `git revert`) görünmür. Yalnız bu hissəni söndürmək üçün
+`CONDUCTOR_COMMIT_IDENTITY=0` təyin edin (özü sadəcə «Claude» kimi imza atan insana da bu lazımdır).
+Claude Code-un belə sətirləri ümumiyyətlə əlavə etməməsi üçün onun ayarlarında
 `"attribution": false` qoyun; şəxsi ayarlar bulud sessiyalarına çatmır - orada depoda
 `.claude/settings.json` faylı lazımdır.
 
@@ -307,11 +310,16 @@ bunu sizə bir sətirlə bildirir. Növbəti söhbət bu faylı özü tapır, Cl
 `/verify` əmrləri də; oradakı addım işləmirsə, köməkçi onu düzəldir. Sadəcə açılan səhifəyə və bir
 əmrlik proqrama resept lazım deyil.
 
-O, həmişə yazılmır: on üç sınaqdan on ikisində yazılıb, bir köməkçi tapşırığı çox kiçik sayıb. `.claude`
-qovluğunu Claude Code özü qoruyur: avtomatik rejimdə resept sualsız yazılır, icazəni siz verdiyiniz
+O, həmişə yazılmır: on üç sınaqdan on ikisində yazılıb. Bu on iki halın altısında köməkçi onun yanına
+yüz sətrə yaxın və ya bir az artıq kiçik bir proqram da qoyub: o, həmin yolu özü keçir və ekranın
+şəklini çəkir. Reseptdə brauzerə gedən yol yalnız yazıldığı kompüterə uyğun ola bilər: başqa
+kompüterdə bu addımı düzəltmək lazım gələcək, reseptin özü də bunu xahiş edir.
+
+`.claude` qovluğunu Claude Code özü qoruyur: avtomatik rejimdə resept sualsız yazılır, icazəni siz verdiyiniz
 rejimlərdə isə digər düzəlişlər dərhal qəbul olunsa da, bu fayl üçün soruşur. Kodla daxil olunan uydurma
 saytda ölçmə, eyni xahiş: reseptsiz 53, 73 və 89 saniyə, reseptlə 34, 32 və 37. Layihədə belə faylları
-istəmirsinizsə, köməkçiyə deyin: resepti siləcək və qərarınızı sonrakı söhbətlər üçün yazacaq.
+istəmirsinizsə, köməkçiyə deyin: resepti yanındakılarla birlikdə siləcək və qərarınızı sonrakı
+söhbətlər üçün yazacaq.
 
 **Müstəqil yoxlayıcı.** Böyük və ya təhlükəli işə «hazırdır» deməzdən əvvəl ona başqa köməkçi baxır:
 o, işin necə görüldüyünü görməyib və tapşırığınızı sözbəsöz alır. Bunun üçün ayrıca köməkçi növü

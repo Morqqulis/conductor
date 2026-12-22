@@ -16,7 +16,7 @@ set -uo pipefail
 payload=''
 IFS= read -r -d '' -t 2 payload || true
 case "$payload" in
-    *git*commit*|*git*push*) ;;
+    *[Gg][Ii][Tt]*commit*|*[Gg][Ii][Tt]*push*) ;;  # Windows runs `Git` too
     *) exit 0 ;;
 esac
 # C:/x, not /c/x (Git Bash's own `pwd -W`): it hands a path with a ' ; ~ or [ in it to Python as it is.

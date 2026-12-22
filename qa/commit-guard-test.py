@@ -11,12 +11,15 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 HOOK = ROOT / "runtime/hooks/commit-guard.sh"
 BASH = ("C:/Program Files/Git/bin/bash.exe" if os.name == "nt" else shutil.which("bash"))
 sys.path.insert(0, str(ROOT / "runtime/hooks"))
+import commit_author  # noqa: E402
 import commit_guard  # noqa: E402
 
 HEREDOC_COMMIT = '''git add -A && git commit -q --author="Dee <d@e>" -m "$(cat <<'EOF'
@@ -106,13 +109,50 @@ class ReaderTest(unittest.TestCase):
                 commit_guard.verdict(junk)  # must not raise
 
 
-class IdentityTest(unittest.TestCase):
-    """A commit that would name an AI as author or co-author is refused."""
-    AI = "Claude <noreply@anthropic.com> 1790000000 +0000"
-    OWNER = "Dee <dee@example.com> 1790000000 +0000"
+class AuthorCase(unittest.TestCase):
+    """Judges a command where git is set up with an identity: "Name <address>", or "" for no one.
+    git itself answers, so what wins over what is never a guess of this test."""
+    AI, OWNER, SHELL = "Claude <noreply@anthropic.com>", "Dee <dee@example.com>", "Bash"
 
-    def judge(self, command, configured=None):
-        return commit_guard.identity_verdict(command, None, ask=lambda cwd: configured or self.OWNER)
+    @classmethod
+    def setUpClass(cls):
+        folder = tempfile.TemporaryDirectory(prefix="conductor-guard-")
+        cls.addClassCleanup(folder.cleanup)
+        cls.folder = Path(folder.name).resolve()
+
+    def judge(self, command, configured=OWNER, **session):
+        name, address = configured.rstrip(">").split(" <") if configured else ("", "")
+        config = self.folder / f"{name or 'no one'}.config"
+        lines = [f"name = {name}", f"email = {address}"] if name else ["useConfigOnly = true"]
+        config.write_text("\n\t".join(["[user]", *lines]) + "\n", encoding="utf-8")
+        clean = {key: value for key, value in os.environ.items() if not key.startswith("GIT_") and key != "EMAIL"}
+        with mock.patch.dict(os.environ, {**clean, "GIT_CONFIG_GLOBAL": str(config), "GIT_CONFIG_NOSYSTEM": "1",
+                                          **session}, clear=True):
+            return commit_author.verdict(command, str(self.folder), self.SHELL)
+
+    def refused(self, *commands, configured=AI, why="AI identity", **session):
+        for command in commands:
+            with self.subTest(command=command):
+                self.assertIn(why, self.judge(command, configured, **session) or "let through")
+
+    def passes(self, *commands, configured=AI, **session):
+        for command in commands:
+            with self.subTest(command=command):
+                self.assertIsNone(self.judge(command, configured, **session))
+
+    def in_two_repositories(self, *shapes):
+        """`{}` in a shape is the folder of a repository set up with a name of its own."""
+        for folder, who in (("ai", self.AI), ("person", self.OWNER)):
+            (self.folder / folder / "part").mkdir(parents=True, exist_ok=True)
+            name, address = who.rstrip(">").split(" <")
+            for args in (("init", "--quiet"), ("config", "user.name", name), ("config", "user.email", address)):
+                subprocess.run(["git", *args], cwd=self.folder / folder, check=True, capture_output=True)
+        self.refused(*(shape.format("ai") for shape in shapes), configured=self.OWNER)
+        self.passes(*(shape.format("person") for shape in shapes), configured=self.AI)
+
+
+class IdentityTest(AuthorCase):
+    """A commit that would name an AI as author or co-author is refused."""
 
     def test_ai_lines_in_the_message_are_refused(self):
         for line in ("Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>",
@@ -133,7 +173,10 @@ class IdentityTest(unittest.TestCase):
                         f'git commit -m "Fix" --trailer="{line}"',
                         'git commit -m "Fix" --trailer "Co-authored-by=Claude <noreply@anthropic.com>"',
                         "git commit -m \"$(printf 'Fix\\n\\n" + line + "')\"",
-                        'git commit -m "Fix" -m "Claude-Session: https://claude.ai/code/session_x"'):
+                        'git commit -m "Fix" -m "Claude-Session: https://claude.ai/code/session_x"',
+                        'git commit -m "Fix" -m "Co-Authored-By: Claude Opus 5.6"',         # no address at all
+                        'git commit -m "Fix" --trailer "Co-Authored-By: Claude"',
+                        f"printf 'Fix\\n\\n{line}\\n' | git commit -F -"):
             with self.subTest(command=command):
                 self.assertIn("AI attribution line", self.judge(command) or "let through")
 
@@ -148,9 +191,63 @@ class IdentityTest(unittest.TestCase):
                 ("git -c user.email=noreply@anthropic.com commit -m x", self.OWNER),
                 ("git -c author.name=Claude -c user.name=Dee commit -m x", self.OWNER),  # git: author.* wins
                 ("GIT_AUTHOR_NAME=Dee git commit -m x", self.AI),            # the address is still the AI's
+                ('git config user.email noreply@anthropic.com && git config user.name Claude && git commit -m x', ""),
+                ('git commit "--author=Claude <noreply@anthropic.com>" -m x', self.OWNER),   # quoted whole
+                ('git commit --author=Claude -m x', self.OWNER),             # git looks the address up
+                ("GIT_AUTHOR_NAME=Dee; GIT_AUTHOR_EMAIL=dee@example.com; git commit -m x", self.AI),  # not exported
         ):
             with self.subTest(command=command):
                 self.assertIn("AI identity", self.judge(command, configured) or "let through")
+
+    def test_a_name_in_the_environment_wins_as_it_does_in_git(self):
+        session = {"GIT_AUTHOR_NAME": "Claude", "GIT_AUTHOR_EMAIL": "noreply@anthropic.com"}
+        self.refused("git commit -m x", '-c user.name=Dee'.join(("git ", " -c user.email=dee@example.com commit -m x")),
+                     "git config user.name Dee && git commit -m x", configured=self.OWNER, **session)
+        self.passes("export GIT_AUTHOR_NAME=Dee GIT_AUTHOR_EMAIL=dee@example.com && git commit -m x",
+                    "GIT_AUTHOR_NAME=Dee; GIT_AUTHOR_EMAIL=dee@example.com; git commit -m x",  # exported already
+                    'git commit --author="Dee <dee@example.com>" -m x', configured=self.OWNER, **session)
+
+    def test_git_is_asked_in_the_folder_of_the_commit(self):
+        self.in_two_repositories("cd {} && git commit -m x", "cd {}/part; git add -A; git commit -m x",
+                                 "git -C {} commit -m x", "cd {} && git -C part commit -m x", "pushd {} && git commit -m x",
+                                 'cd "$NOWHERE"; cd "./{}" && git commit -m x', "(cd {} && git commit -m x) 2>&1 | tail -3")
+
+    def test_only_the_options_of_the_commit_itself_count(self):
+        """An option of the next command, or a word of the message, once let an AI author through."""
+        for command in (
+                'git -C . add -A; git -C . commit -m "x"; git -C . log -1',
+                'git commit -m "x" 2>&1 | tail -c 300',
+                'git commit -m "x"; git -c color.ui=false status',
+                "git commit -m x # keep -c",
+                'git commit -m "Support the -c flag"',
+                'git commit -qm "Fix" -m "why --amend now works" -- -C',
+                "git commit -m --amend",
+                'git commit --message "use --amend now"',
+                "git commit -m $'Don\\'t\\nuse -c here'",
+                "git commit -F - <<'EOF'\nSay --amend\nEOF",
+                "git commit -m \"$(cat <<'EOF'\nSay --amend (see -C\n\nDon't stop\nEOF\n)\" && git -C . log -1",
+                'git commit -m "`date` -c"; git -C . status',
+                "git commit -m 'Say --author=\"Dee <dee@example.com>\" there'",
+                "git commit --fixup HEAD",                        # these two make a commit of one's own
+                "git commit --squash HEAD -m x",
+        ):
+            self.refused(command)
+
+    def test_every_commit_of_the_line_is_judged(self):
+        person = '--author="Dee <dee@example.com>"'
+        for command in (
+                f"git commit -m a; git commit {person} -m b",
+                f"git commit {person} -m a && git commit -m b",
+                "GIT_AUTHOR_NAME=Dee GIT_AUTHOR_EMAIL=dee@example.com git commit -m a; git commit -m b",
+                "(cd sub && git commit -m x) 2>&1 | tail -3",
+                "if npm test; then git add -A; git commit -m x; fi",
+                "for part in a b; do git -C $part commit -m x; done",
+                "{ git add -A; git commit -m x; }",
+                'said=$(cd "$(pwd)" && git commit -m x 2>&1); echo "$said"',
+                "echo `git commit -m x`",
+                "time git commit -m x", "timeout 60 git commit -m x", "rtk git commit -m x",
+        ):
+            self.refused(command)
 
     def test_the_owner_and_everything_not_judged_pass(self):
         allowed = [
@@ -166,22 +263,48 @@ class IdentityTest(unittest.TestCase):
             ("git commit -m 'Refuse \"Co-Authored-By: Claude\" lines'", self.OWNER),  # named, no address
             ('git -c user.name=Dee -c user.email=dee@example.com commit -m x', self.AI),
             ('GIT_AUTHOR_NAME=Dee GIT_AUTHOR_EMAIL=dee@example.com git -c user.name=Claude commit -m x', self.OWNER),
-            ('git commit -m x', "Claude Dupont <claude@dupont.example> 1790000000 +0000"),  # a person
+            ('git commit -m x', "Claude Dupont <claude@dupont.example>"),        # a person
             ('git commit -m x', ""),                                             # git could not be asked
-            ('if true; then git commit -m x; fi', self.AI),                      # unreadable shell
+            ("git commit -aC HEAD~1", self.AI),
+            ("git commit -CHEAD~1; git -C . log -1", self.AI),
+            ("git commit --reuse-message=HEAD~1", self.AI),
+            ("git commit -m 'Refuse --author=\"Claude <noreply@anthropic.com>\"' --author='Dee <dee@example.com>'", self.AI),
+            ("git commit -m \"$(cat <<'EOF'\nIt is (a \"test\nEOF\n)\" \\\n  --author=\"Dee <dee@example.com>\"", self.AI),
+            ('if true; then git commit --author="Dee <dee@example.com>" -m x; fi', self.AI),
+            ("export GIT_AUTHOR_NAME=Dee GIT_AUTHOR_EMAIL=dee@example.com; git commit -m a; git commit -m b", self.AI),
+            ("git config user.name Dee && git config --local user.email dee@example.com && git commit -m x", self.AI),
+            ("echo 'git commit -m x'; git log --grep \"git commit\"", self.AI),
+            ("cat <<'EOF'\ngit commit -m x\nEOF", self.AI),
+            ('bash -c "git commit -m x"', self.AI),                              # another shell: not looked into
+            ('git commit -m "no end', ""),
+            ('git commit -m "Fix" -m "Co-Authored-By: Claude Martin <claude@martin.example>"', self.OWNER),   # a person
+            ("git commit -m 'Refuse \"Co-Authored-By: Claude <noreply@anthropic.com>\" lines'", self.OWNER),
+            ("git commit -m x; git log --grep='Co-Authored-By: Claude <noreply@anthropic.com>'", self.OWNER),
+            ('git commit -m "Thank Claude for the idea"', self.OWNER),
         ]
         for command, configured in allowed:
             with self.subTest(command=command):
-                self.assertIsNone(commit_guard.identity_verdict(command, None, ask=lambda cwd: configured))
+                self.assertIsNone(self.judge(command, configured))
+
+    def test_an_option_behind_an_unreadable_part_still_counts(self):
+        # Bash runs a heredoc that nothing ends; its own quotes inside ${...} are read by no one here.
+        for command in ("git commit --author='Dee <dee@example.com>' -F - <<EOF\nno end",
+                        "git commit -m \"${name//\"'\"/}\" --author=\"Dee <dee@example.com>\""):
+            with self.subTest(command=command):
+                self.assertIsNone(self.judge(command, self.AI))
+
+    def test_no_input_can_break_the_reader(self):
+        for junk in ("", ";", "&&", "|", "<<", "git", '"', "'", "\\", "`", "$'", "$(", ")", "((", "a <<", "a <<EOF\nno end",
+                     "a;;b", "x & & y; git commit", "\x00git commit", "git commit -m", "git commit --author",
+                     '"$(' * 3000 + "git commit", "$(" * 3000 + "git commit", "`" * 3001 + "git commit"):
+            with self.subTest(junk=junk[:20]):
+                self.judge(junk, self.OWNER)  # must not raise
 
 
-class PowerShellTest(unittest.TestCase):
+class PowerShellTest(AuthorCase):
     """The same duty for a command given to the PowerShell tool, in the ways agents write it."""
-    AI, OWNER = IdentityTest.AI, IdentityTest.OWNER
+    AI, OWNER, SHELL = AuthorCase.AI, AuthorCase.OWNER, "PowerShell"
     LINE = "Co-Authored-By: Claude <noreply@anthropic.com>"
-
-    def judge(self, command, configured):
-        return commit_guard.identity_verdict(command, None, ask=lambda cwd: configured, shell="PowerShell")
 
     def test_an_ai_name_is_refused(self):
         for command, configured in (
@@ -199,6 +322,34 @@ class PowerShellTest(unittest.TestCase):
                 ("Set-Location 'C:\\my repo' && git commit -m x", self.AI),
                 ("Write-Output 'it''s ready' # note\ngit commit -m x", self.AI),
                 ("(git commit -m x) | Out-Null", self.AI),
+                # an option of the next command, a word of the message, a second commit
+                ('git commit -m "x"; git -c color.ui=false status', self.AI),
+                ('git commit -m "x" 2>&1 | Select-Object -Last 5; git -C . log -1', self.AI),
+                ("git commit -m @'\nSay --amend (see -C\n\nDon't stop\n'@\ngit -C . log -1", self.AI),
+                ('git commit -m "It is ""quoted"" -c here" -m --amend', self.AI),
+                ('if ($?) { git commit -m "x" }; git -C . log -1', self.AI),
+                ('if (Test-Path a) { git commit -m "x" }', self.AI),
+                ("git commit -m (Get-Content msg.txt -Raw); git -C . log -1", self.AI),
+                ("git commit -m a --author='Dee <dee@example.com>'; git commit -m b", self.AI),
+                ("git commit -m 'Say --author=\"Dee <dee@example.com>\"'", self.AI),
+                ("git commit --fixup HEAD", self.AI),
+                ("git config user.name 'Claude'; git config user.email 'noreply@anthropic.com'; git commit -m x", ""),
+                # an answer kept in anything a value can be put into
+                *((f"{kept} git commit -m x", self.AI) for kept in (
+                    "[string]$out =", "$script:out =", "${out} =", "$out, $err =", "$log +=", "$r.out =", '$h["a"] =',
+                    "$x = @{ a =", "function f { return", ".", "cmd /c")),
+                ("git <# note #> commit -m x", self.AI),
+                ("$out, $err =git commit -m x", self.AI),
+                ("git commit -m a = b", self.AI),                                       # no assignment here
+                ("& { param($text) git commit -m $text } 'x'", self.AI),
+                ("$a = @'\n'@; git commit -m @'\nFix\n'@; git -C . log -1", self.AI),
+                ("git commit -m \u201cFix -c it\u201d; git -C . status", self.AI),             # curly quotes are quotes
+                ("git commit -m 'it\u2019\u2019s --amend'; git -C . status", self.AI),
+                ("${env:GIT_AUTHOR_NAME} = 'Claude'; git commit -m x", self.OWNER),
+                ("$env:GIT_AUTHOR_EMAIL = $env:GIT_COMMITTER_EMAIL = 'noreply@anthropic.com'; git commit -m x", self.OWNER),
+                ("$GIT_AUTHOR_NAME = 'Dee'; $GIT_AUTHOR_EMAIL = 'dee@example.com'; git commit -m x", self.AI),  # variables
+                ('git commit "--author=Claude <noreply@anthropic.com>" -m x', self.OWNER),
+                ('git commit -m "Fix" -m "Co-Authored-By: Claude Opus 5.6"', self.OWNER),
         ):
             with self.subTest(command=command):
                 self.assertIsNotNone(self.judge(command, configured), "let through")
@@ -217,9 +368,26 @@ class PowerShellTest(unittest.TestCase):
                 ('Get-Content notes.txt | Select-String "git commit"', self.AI),
                 ("git log --author=Claude --grep commit", self.AI),
                 ("Get-Item git; Write-Output commit", self.AI),
+                ("git commit -m (Get-Content msg.txt -Raw) --author='Dee <dee@example.com>'", self.AI),
+                ("git commit -m ${text} --author='Dee <dee@example.com>'", self.AI),
+                ("git commit -m 'a'--author='Dee <dee@example.com>'", self.AI),         # two words to PowerShell
+                ('git commit -m $(Get-Content msg.txt -Raw) 2>&1 --author "Dee <dee@example.com>" | Out-Null', self.AI),
+                ("git commit -m 'Refuse --author=\"Claude <noreply@anthropic.com>\"' --author='Dee <dee@example.com>'", self.AI),
+                ("git commit -aC HEAD; git -C . log -1", self.AI),
+                ("$env:GIT_AUTHOR_NAME='Dee'; $env:GIT_AUTHOR_EMAIL='dee@example.com'; git commit -m a; git commit -m b", self.AI),
+                ("$env:GIT_AUTHOR_NAME = (git config user.name); $env:GIT_AUTHOR_EMAIL = $address; git commit -m x", self.AI),
+                ("$env:GIT_AUTHOR_NAME = $env:GIT_COMMITTER_NAME = 'Dee'; $env:GIT_AUTHOR_EMAIL = 'dee@example.com'; git commit -m x",
+                 self.AI),
+                ("git config user.name 'Dee'; git config user.email 'dee@example.com'; git commit -m x", self.AI),
+                ("$GIT_AUTHOR_NAME = 'Claude'; git commit -m x", self.OWNER),
+                ("git commit -m 'Fix' -m 'Co-Authored-By: Claude Martin <claude@martin.example>'", self.OWNER),
         ):
             with self.subTest(command=command):
                 self.assertIsNone(self.judge(command, configured))
+
+    def test_git_is_asked_in_the_folder_of_the_commit(self):
+        self.in_two_repositories("Set-Location {}; git commit -m x", "cd {}; git commit -m x", "git -C {} commit -m x",
+                                 "Set-Location -Path './{}/part'; git commit -m x", "Push-Location {}; git commit -m x")
 
     def test_no_input_can_break_the_reader(self):
         for junk in ("", "`", "'", '"', "@'", "@'\nno end", "<#", "$x =", "=", "git", "git `", "& ", "{(;)}",
@@ -255,6 +423,7 @@ class HookTest(unittest.TestCase):
         reply = json.loads(self.hook("git add -A; git commit -m 'Правка'", tool="PowerShell", **ai) or "{}")
         self.assertEqual(reply.get("hookSpecificOutput", {}).get("permissionDecision"), "deny", "let through")
         self.assertIn("AI identity", reply["hookSpecificOutput"]["permissionDecisionReason"])
+        self.assertIn("AI identity", self.hook("Git commit -m x", tool="PowerShell", **ai) or "let through")
         # A failed step before the commit is judged by the rules of Bash only; the owner's own commit passes.
         self.assertEqual(self.hook("npm test; git commit -m 'Правка'", tool="PowerShell"), "")
 
@@ -268,7 +437,6 @@ class HookTest(unittest.TestCase):
                 self.assertEqual(self.hook(None, raw=raw), "")
 
     def test_the_hook_asks_git_for_the_author_in_the_session_directory(self):
-        import tempfile
         # A folder named in another alphabet: read in the Windows code page, its name fell
         # apart, git could not be asked and an AI author went through unnoticed.
         with tempfile.TemporaryDirectory(prefix="conductor-guard-Проект-") as top:

@@ -277,23 +277,24 @@ without stopping it: `check; git commit` (the semicolon runs the commit whatever
 `check | tail -3 && git commit` (`&&` sees the result of `tail`, not of the check),
 `check || true; git commit`. The refusal names the step and the reason; the fix is always
 the same - run the step as its own command and read its result, or join everything with
-`&&` and no pipe. The guard runs nothing and knows no project; a command it cannot follow
+`&&` and no pipe. The guard does not run these commands and knows no project; one it cannot follow
 (`if`, a loop, a nested shell) is let through. It looks for a failed step in Bash commands only,
 not in those of the PowerShell tool. To turn it off, set `CONDUCTOR_COMMIT_GUARD=0`.
 
-The same guard keeps an AI from becoming the author or co-author of a commit (on GitHub
-such a commit lists the AI as a second contributor), in Bash and in PowerShell alike. It refuses a
+The same guard keeps an AI from becoming the author or co-author of a commit (on GitHub such a
+commit lists the AI as a second contributor), in Bash and in PowerShell alike. It refuses a
 `git commit` whose author would be an AI (`Claude <…@anthropic.com>`, as preset in cloud sessions)
 or whose message holds a `Co-Authored-By` line for an AI, a "Generated with" line or a session link,
-also as one more `-m` or a `--trailer`. Every commit of the command is judged by its own options, and
-git itself is asked whose name it would write. The refusal says what to do: name the person the
-session works for as the author (`--author="Name <email>"`) and drop those lines. A commit that keeps
-an earlier commit's author (`--amend`) and one whose message comes from a file are not judged; a
-commit inside a script or `bash -c`, a name held in a variable and the commit git itself makes for
-`git merge` or `git revert` are not seen. To turn this part alone off, set
-`CONDUCTOR_COMMIT_IDENTITY=0` (a person who signs as plain "Claude" needs that too). To stop Claude
-Code from adding such lines at all, set `"attribution": false` in its settings; personal settings do
-not reach cloud sessions - there the repository itself needs a `.claude/settings.json`.
+also as one more `-m` or a `--trailer`. Every commit of the command is judged by its own options,
+and git itself is asked, in the folder of that commit, whose name it would write. The refusal says
+what to do: name the person the session works for as the author (`--author="Name <email>"`) and drop
+those lines. A commit that keeps an earlier commit's author (`--amend`) and one whose message comes
+from a file are not judged. Not seen are a commit inside a script or `bash -c`, a name read from a
+file (in PowerShell, a name in a variable too) and the commit git itself makes for `git merge` or
+`git revert`. To turn this part alone off, set `CONDUCTOR_COMMIT_IDENTITY=0` (a person who signs as
+plain "Claude" needs that too). To stop Claude Code from adding such lines at all, set
+`"attribution": false` in its settings; personal settings do not reach cloud sessions - there the
+repository itself needs a `.claude/settings.json`.
 
 **Run recipe.** To look at its change in the running program, the assistant used to work out every
 time how to start it, where trial data comes from and how to sign in. Now, having walked that path
@@ -304,9 +305,9 @@ so do the built-in Claude Code commands `/run` and `/verify`; when a step of it 
 assistant mends it. A page that only has to be opened and a program of one command need no recipe.
 
 It is not always written: twelve times in thirteen trials. In six of the twelve the assistant also put
-a small program beside it, up to a hundred-odd lines, that walks the path by itself and takes the
-screenshot. The way to the browser in a recipe may fit only the computer it was written on: on another
-one that step has to be mended, and the recipe itself asks for it.
+a small program beside it, 20 to 80 lines, that walks the path by itself and takes the screenshot. A
+recipe suits the system it was written on. The trials ran on Windows, and all twelve hold commands that
+Linux and the cloud do not have: there such a step has to be mended, and the recipe itself asks for it.
 
 Claude Code itself guards the `.claude` folder: in auto mode the recipe is written without a question;
 where you give the permissions, it asks about this file even if it accepts other edits at once. Measured

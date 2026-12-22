@@ -4,7 +4,8 @@
 It can be read in two ways. `Reader(text).commands()` goes no further than the first `git commit` or
 `git push` and gives up (Unreadable) on shell it does not follow, because the caller has to know
 exactly what runs before the commit. `every_command(text)` reads the whole line, blocks, subshells
-and `$(...)` included, and gives up on nothing. Nothing is run or expanded.
+and `$(...)` included, and gives up on nothing; OPEN and CLOSE stand among its commands where a
+subshell begins and ends, because `cd` and `export` do not outlive it. Nothing is run or expanded.
 """
 import re
 
@@ -15,6 +16,7 @@ NUMBERED = re.compile(r'\d+[<>]')                          # the 2> of a redirec
 ANSI_QUOTE = re.compile(r"\$'((?:[^'\\]|\\.)*)'", re.S)    # $'it\'s'
 BACKTICKS = re.compile(r'`((?:[^`\\]|\\.)*)`', re.S)
 UNKNOWN = '$(...)'  # what a substitution prints, inside a word
+OPEN, CLOSE = ['('], [')']  # told from a command of these words by identity
 
 
 class Unreadable(Exception):
@@ -187,6 +189,8 @@ class Reader:
                 depth += (value == '(') - (value == ')')
                 if inside and depth < 0:
                     return
+                if value in ('(', ')'):
+                    self.found.append(OPEN if value == '(' else CLOSE)
             if inside:
                 raise Unreadable('substitution')
         finally:
@@ -201,11 +205,13 @@ class Reader:
             if not closed:
                 raise Unreadable('substitution')
             self.at = closed.end()
-            self.found += every_command(closed[1].replace('\\`', '`'))
+            self.found += [OPEN, *every_command(closed[1].replace('\\`', '`')), CLOSE]
         else:
             self.at += 2
             outer, self.pending = self.pending, []
+            self.found.append(OPEN)
             self.read_all(inside=True)
+            self.found.append(CLOSE)
             self.pending = outer
         return UNKNOWN
 

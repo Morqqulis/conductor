@@ -282,24 +282,24 @@ bilərsə, imtina edir: `yoxlama; git commit` (nöqtəli vergül kommiti istəni
 salır), `yoxlama | tail -3 && git commit` (`&&` yoxlamanın deyil, `tail`-in nəticəsini
 görür), `yoxlama || true; git commit`. İmtinada addım və səbəb göstərilir; düzəliş həmişə
 eynidir - addımı ayrıca əmr kimi işə salıb nəticəsinə baxmaq və ya hər şeyi konveyersiz
-`&&` ilə birləşdirmək. Qoruma heç nə işə salmır və layihəni tanımır; oxuya bilmədiyi əmri
+`&&` ilə birləşdirmək. Qoruma bu əmrləri özü işə salmır və layihəni tanımır; oxuya bilmədiyi əmri
 (`if`, dövr, iç-içə qabıq) buraxır. Uğursuz addımı yalnız Bash əmrlərində axtarır, PowerShell
 alətinin əmrlərində yox. Söndürmək üçün `CONDUCTOR_COMMIT_GUARD=0` təyin edin.
 
-Eyni qoruma həm Bash-da, həm də PowerShell-də süni intellektin kommitin müəllifi və ya
-həmmüəllifi olmasına imkan vermir (GitHub belə kommitdə süni intellekti layihənin ikinci
-iştirakçısı kimi göstərir). Müəllif süni intellekt olacaqsa (`Claude <…@anthropic.com>` - bulud
-sessiyalarında belə olur) və ya mesajda süni intellekt üçün `Co-Authored-By` sətri, «Generated with»
-sətri və ya sessiya keçidi varsa, o cümlədən ayrıca `-m` və ya `--trailer` ilə verilibsə, `git commit`
-rədd edilir. Əmrdəki hər kommit öz seçimlərinə görə qiymətləndirilir, kimin adının yazılacağı isə
-git-in özündən soruşulur. İmtinada nə etmək lazım olduğu yazılır: müəllif kimi sessiyanın işlədiyi
-insanı göstərmək (`--author="Ad <e-poçt>"`) və həmin sətirləri silmək. Əvvəlki kommitin müəllifini
-saxlayan kommit (`--amend`) və mesajı fayldan gələn kommit qiymətləndirilmir; skriptin və ya `bash -c`
-əmrinin içindəki kommit, dəyişəndə gizlənmiş ad və git-in birləşdirmə və ya geri qaytarma zamanı özünün
-yaratdığı kommit (`git merge`, `git revert`) görünmür. Yalnız bu hissəni söndürmək üçün
-`CONDUCTOR_COMMIT_IDENTITY=0` təyin edin (özü sadəcə «Claude» kimi imza atan insana da bu lazımdır).
-Claude Code-un belə sətirləri ümumiyyətlə əlavə etməməsi üçün onun ayarlarında
-`"attribution": false` qoyun; şəxsi ayarlar bulud sessiyalarına çatmır - orada depoda
+Eyni qoruma həm Bash-da, həm də PowerShell-də süni intellektin kommitin müəllifi və ya həmmüəllifi
+olmasına imkan vermir (GitHub belə kommitdə süni intellekti layihənin ikinci iştirakçısı kimi
+göstərir). Müəllif süni intellekt olacaqsa (`Claude <…@anthropic.com>` - bulud sessiyalarında belə
+olur) və ya mesajda süni intellekt üçün `Co-Authored-By` sətri, «Generated with» sətri və ya sessiya
+keçidi varsa, o cümlədən ayrıca `-m` və ya `--trailer` ilə verilibsə, `git commit` rədd edilir.
+Əmrdəki hər kommit öz seçimlərinə görə qiymətləndirilir, kimin adının yazılacağı isə həmin kommitin
+qovluğunda git-in özündən soruşulur. İmtinada nə etmək lazım olduğu yazılır: müəllif kimi sessiyanın
+işlədiyi insanı göstərmək (`--author="Ad <e-poçt>"`) və həmin sətirləri silmək. Əvvəlki kommitin
+müəllifini saxlayan kommit (`--amend`) və mesajı fayldan gələn kommit qiymətləndirilmir. Skriptin və
+ya `bash -c` əmrinin içindəki kommit, fayldan oxunan ad (PowerShell-də dəyişəndəki ad da) və git-in
+birləşdirmə və ya geri qaytarma zamanı özünün yaratdığı kommit (`git merge`, `git revert`) görünmür.
+Yalnız bu hissəni söndürmək üçün `CONDUCTOR_COMMIT_IDENTITY=0` təyin edin (özü sadəcə «Claude» kimi
+imza atan insana da bu lazımdır). Claude Code-un belə sətirləri ümumiyyətlə əlavə etməməsi üçün onun
+ayarlarında `"attribution": false` qoyun; şəxsi ayarlar bulud sessiyalarına çatmır - orada depoda
 `.claude/settings.json` faylı lazımdır.
 
 **İşəsalma resepti.** Köməkçi öz dəyişikliyinə işləyən proqramda baxmaq üçün hər dəfə yenidən
@@ -311,9 +311,9 @@ bunu sizə bir sətirlə bildirir. Növbəti söhbət bu faylı özü tapır, Cl
 əmrlik proqrama resept lazım deyil.
 
 O, həmişə yazılmır: on üç sınaqdan on ikisində yazılıb. Bu on iki halın altısında köməkçi onun yanına
-yüz sətrə yaxın və ya bir az artıq kiçik bir proqram da qoyub: o, həmin yolu özü keçir və ekranın
-şəklini çəkir. Reseptdə brauzerə gedən yol yalnız yazıldığı kompüterə uyğun ola bilər: başqa
-kompüterdə bu addımı düzəltmək lazım gələcək, reseptin özü də bunu xahiş edir.
+20-80 sətirlik kiçik bir proqram da qoyub: o, həmin yolu özü keçir və ekranın şəklini çəkir. Resept
+yazıldığı sistemə uyğundur. Sınaqlar Windows-da aparılıb və on ikisinin hamısında Linux-da və buludda
+olmayan əmrlər var: orada belə addımları düzəltmək lazım gələcək, reseptin özü də bunu xahiş edir.
 
 `.claude` qovluğunu Claude Code özü qoruyur: avtomatik rejimdə resept sualsız yazılır, icazəni siz verdiyiniz
 rejimlərdə isə digər düzəlişlər dərhal qəbul olunsa da, bu fayl üçün soruşur. Kodla daxil olunan uydurma

@@ -52,8 +52,8 @@ End with exactly one status: DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT
 Applicable evidence before any claim; report to <report-file>; no nested subagents.
 <full playbook body pasted here>
 ```
-The skeptic dispatch uses skeptic.md's verbatim prompt — it is the sanctioned instantiation of
-this whitelist (with its restricted status set DONE | BLOCKED), not an exception.
+The skeptic dispatch uses skeptic.md's helper type and verbatim prompt — the sanctioned
+instantiation of this whitelist: the protocol and its status set DONE | BLOCKED come with the type.
 
 ## MODEL AND EFFORT (per dispatch, where the harness offers it; never name model
 products in rules or prompts — generations rotate)

@@ -13,9 +13,10 @@ conversation: 27 of 142 large pushes in two months had no review in the day befo
 How it counts. Going out: the difference from the remote main branch (with the working tree
 when the same command also commits), without tests, lock files and generated files. Written
 after the review: the edits in the conversation's own record, helpers included. A review is
-recognised by the title of the helper's task, by the line "Conductor preset: review" in its
-prompt, by the name or the opening of a workflow script, or by a review skill or command; other
-words inside a prompt do not count. So a task merely titled like one silences the line.
+recognised by the helper type conductor-reviewer, by the title of the helper's task, by the line
+"Conductor preset: review" in its prompt, by the name or the opening of a workflow script, or by a
+review skill or command; other words inside a prompt do not count. So a task merely titled like one
+silences the line.
 Whatever cannot be read - a folder held in a variable, a push written in an unusual way, no such
 remote branch, no record, more than SECONDS - ends in silence; edits made from the shell are not
 in the record and are not counted as written after the review.
@@ -208,7 +209,8 @@ def written(tool, given):
 
 def is_review(tool, given):
     if tool in ('Agent', 'Task'):
-        return bool(REVIEW.search(str(given.get('description') or ''))) \
+        return given.get('subagent_type') == 'conductor-reviewer' \
+            or bool(REVIEW.search(str(given.get('description') or ''))) \
             or 'Conductor preset: review' in str(given.get('prompt') or '')
     if tool == 'Skill':
         name = str(given.get('skill') or '')

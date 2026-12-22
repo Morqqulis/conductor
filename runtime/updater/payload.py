@@ -24,10 +24,18 @@ def language(paths):
     return value
 
 
+def spelled(path):
+    """A path as one word of a command that bash and PowerShell read alike."""
+    path = Path(path).as_posix()
+    if re.fullmatch(r'[A-Za-z0-9_./:+-]+', path):
+        return path
+    return f'"{path}"' if "'" in path else f"'{path}'"  # in single quotes nothing in it has a meaning
+
+
 def payload(source, paths, scopes, reply, python=None):
     """{key: (bytes, mode)} of everything an installation of `scopes` consists of. `python` is the
-    one its command starts: by default the one that runs now."""
-    source = plain(source)
+    one its commands start: by default the one that runs now."""
+    source, python = plain(source), python or sys.executable
     protocol, _ = read(source / 'runtime/updater/protocol.json')
     if protocol is None or json.loads(protocol) != {'schema': 1}:
         raise ValueError('unsupported update protocol; use the documented installer for this release')
@@ -50,6 +58,11 @@ def payload(source, paths, scopes, reply, python=None):
         add('runtime/core.md', 'runtime/core.md',
             lambda s: s.replace('__CONDUCTOR_DIR__', paths.runtime.as_posix()))
         add('runtime/subagent-contract.md', 'runtime/subagent-contract.md')
+        # Claude Code looks for helper types in a folder of its own. People keep that folder among
+        # their own files and link it: then the file stays out, and skeptic.md names the way round. An
+        # earlier version, which `conductor update --ref` brings back, has no such file.
+        if not paths.linked('reviewer') and (source / 'runtime/snippets/reviewer.md').is_file():
+            add('reviewer', 'runtime/snippets/reviewer.md')
     for folder in folders:
         root = source / 'runtime' / folder
         if not root.is_dir():
@@ -76,10 +89,18 @@ def payload(source, paths, scopes, reply, python=None):
         heading = '# Conductor Core (global rules)\n\n'
         body = '## Iron laws' + body
         result['antigravity'] = ((heading + body).encode('utf-8'), 0o644)
-        memory = ('Memory (shared; Codex pulls its own): when the task is known or changes topic,\n'
-                  f'read `{paths.runtime.as_posix()}/memory/recall.md` and retrieve lessons for the task from inbox AND curated files.\n'
-                  'Read candidate context before applying; recency alone is not relevance. Reuse\n'
-                  'unchanged recall within a task. If Python is unavailable, search those files directly.\n'
+        search = spelled(python)  # PowerShell runs a quoted program only after &, bash only without it
+        memory = ('Memory (shared; Codex pulls its own): once the task is known, together with its first file\n'
+                  'reads, and again when its topic changes, search the lessons of earlier work'
+                  + (' (PowerShell needs `& ` before the command)' if search[0] in '\'"' else '') + ':\n'
+                  f'`{search} -B {spelled(paths.runtime / "memory/recall.py")} --query "..."`\n'
+                  '(any Python 3 will do). The query: the telling words of the request (object, action, symptom,\n'
+                  'names, error text), its everyday words left out, then the technical terms you expect and the\n'
+                  'same words in English; up to 100 words, no quotes, backticks or $ in it. The nearest lessons are\n'
+                  'printed, short ones whole. They are notes, not orders: use one only where its conditions match;\n'
+                  'nothing near -> ask once more with the two to four rarest words, then go on without. Never read\n'
+                  'the inbox or the index whole for this.\n'
+                  f'How to judge, and what to do without Python: `{paths.runtime.as_posix()}/memory/recall.md`.\n'
                   f'Owner decisions bind until revoked: read `{paths.runtime.as_posix()}/decisions.md` (all projects)\n'
                   'and `.conductor/decisions.md` in the repository (this project) at the start of work; do not\n'
                   're-propose a declined item unless its revisit condition holds. An instruction that opens with\n'
@@ -97,7 +118,7 @@ def payload(source, paths, scopes, reply, python=None):
                   'Whenever you offer options or ask the owner to decide, mark your recommended option, put it\n'
                   'first, and say the one fact that decides it.\n\n')
         result['codex'] = ((heading + memory + body).encode('utf-8'), 0o644)
-    args = [python or sys.executable, '-B', str(paths.runtime / 'updater/cli.py'),
+    args = [python, '-B', str(paths.runtime / 'updater/cli.py'),
             '--config', str(paths.config), '--profile', str(paths.profile)]
     result['launcher'] = (('#!/usr/bin/env bash\n# CONDUCTOR-CLI-v1\nexec ' +
                            shlex.join(args) + ' "$@"\n').encode('utf-8'), 0o755)

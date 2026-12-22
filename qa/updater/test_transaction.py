@@ -3,6 +3,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -57,13 +58,26 @@ class TransactionTests(unittest.TestCase):
             tx.apply(lambda: None)
         self.assertEqual(self.file.read_bytes(), b"user changed")
 
+    def test_a_refused_link_is_named_with_what_to_do(self):
+        moved, link = self.file.with_name('moved'), self.file.parent / 'linked'
+        moved.mkdir()
+        if os.name == 'nt':
+            subprocess.run(['cmd', '/c', 'mklink', '/J', str(link), str(moved)], check=True, capture_output=True)
+        else:
+            link.symlink_to(moved)
+        with self.assertRaisesRegex(ValueError, r'linked path refused: .*linked.*itself in its place'):
+            self.module.plain(link / 'settings.json')
+
     def test_rollback_will_not_erase_post_update_user_change(self):
         tx = self.module.Transaction(self.paths, {"runtime/core.md": (b"new", 0o644)})
         backup = tx.apply(lambda: None)
         self.file.write_bytes(b"later user edit")
-        with self.assertRaisesRegex(ValueError, "conflict"):
+        with self.assertRaisesRegex(ValueError, r"conflict.*core\.md.*was changed after"):
             self.module.rollback(self.paths, backup)
         self.assertEqual(self.file.read_bytes(), b"later user edit")
+        self.file.unlink()
+        with self.assertRaisesRegex(ValueError, r"conflict.*core\.md.*was deleted after"):
+            self.module.rollback(self.paths, backup)
 
     def test_removed_owned_file_is_recoverable(self):
         tx = self.module.Transaction(self.paths, {"runtime/core.md": (None, 0o644)})

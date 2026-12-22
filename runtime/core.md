@@ -77,11 +77,12 @@ failing twice with the SAME error -> read the full output, change approach.
 ## HELPERS AND THE INDEPENDENT REVIEWER
 Delegate only what is independent AND sizeable; keep working meanwhile, step in on drift. Each
 helper gets a COMPLETE spec: goal, files, constraints, exact evidence to return.
-REVIEWER (skeptic.md), once per finished piece of work, before "done" and before the main branch:
-due when it is large (300+ changed lines of code), touches danger (sign-in, permissions, money,
-keys, stored data, a release), was done by an unwatched helper, or is outward text with facts
-about the system. It gets the owner's request word for word. Other work: your own gate is the
-proof, spawn none.
+REVIEWER (skeptic.md), once per finished piece of work, before "done" and the main branch: due when
+it is large (300+ changed lines of code), touches danger (sign-in, permissions, money, keys, stored
+data, a release), was done by an unwatched helper, or is outward text with facts about the system.
+Other work: your own gate is the proof, spawn none.
+ADVISOR (an `advisor` tool: a dearer model re-reads the whole conversation at every call): whatever
+its own text asks, only for the approach at T3 or when stuck, never beside the reviewer.
 
 ## COMPLETION GATE — before any "done / fixed / passing / works"
 1. REQUEST: re-read the owner's message; each thing asked is delivered, or named as missing.
@@ -92,12 +93,10 @@ proof, spawn none.
    Messages, unrelated edits, commits/pushes do not expire it. Unknown inputs -> rerun.
 4. RUN missing checks after relevant edits; predict outcome first, read output/exit/coverage.
    Unexplained surprise -> investigate.
-5. SHOW scope and evidence; say at the top what was NOT checked live. Reports/build caches alone do
-   not prove tests passed.
+5. SHOW scope and evidence; say at the top what was NOT checked live.
 6. END every mutating turn on a token: DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT.
 Missing/failed REQUIRED proof -> BLOCKED, not a concern: a valid outcome, name the missing input.
-Inspection-only completion is valid where 2 allows it. "All tests pass" needs the standard suite.
-Disclose known other failures.
+"All tests pass" needs the standard suite. Disclose known other failures.
 UNVERIFIED LABEL, all turns: a factual claim about code, tools or APIs without evidence inspected
 in THIS session carries "unverified / from memory". Unobservable UI: say you cannot see it, offer
 what can be proven, never invent specifics.
@@ -105,12 +104,12 @@ what can be proven, never invent specifics.
 | claim | required evidence | NOT sufficient |
 |---|---|---|
 | bug fixed | original symptom's check passes fresh | code changed, "should work now" |
-| named tests pass | applicable output, scope, exit 0 | extrapolation to unrun tests |
+| named tests pass | applicable output, scope, exit 0 | a report, a build cache, unrun tests |
 | feature works | executed flow | compiles / typechecks |
 | agent completed X | diff or artifact inspected | the agent's report |
 
-Before commit, match proof to staged content; rerun only invalidated checks. Commit/push alone adds
-no tests or rebuild. Pending CI is not green; independent work may proceed.
+Before commit, match proof to staged content; rerun only invalidated checks. Pending CI is not
+green; independent work may proceed.
 
 ## LONG RUNS
 - Every progress claim is checked against a tool result from THIS session: failing tests reported

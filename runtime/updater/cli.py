@@ -11,7 +11,8 @@ import subprocess
 import tempfile
 
 sys.dont_write_bytecode = True
-from installation import Paths, apply_update, language, load_state, prepare, register, rollback, remove_launchers
+from installation import (Paths, apply_update, incomplete, language, load_state, prepare, register,
+                          rollback, remove_launchers)
 from lock import exclusive
 from source import fetch
 from recovery import pending, recover
@@ -71,6 +72,7 @@ def fresh_companions(paths):
     if "'sync-companions'" not in current:
         return report_companions(paths, 'update', False)
     env = dict(os.environ, PYTHONIOENCODING='utf-8')
+    sys.stdout.flush()  # read through a pipe, what this process has said would come after the next one's words
     try:
         result = subprocess.run([sys.executable, '-B', str(installed), '--config', str(paths.config),
                                  '--profile', str(paths.profile), 'sync-companions', '--mode', 'update'],
@@ -82,13 +84,11 @@ def fresh_companions(paths):
 
 
 def superpowers(source, paths):
-    from installation import bash_command
+    from installation import run_script
     env = dict(os.environ, HOME=str(paths.profile), USERPROFILE=str(paths.profile),
                CLAUDE_CONFIG_DIR=str(paths.config), CONDUCTOR_PYTHON=sys.executable)
-    env.pop('BASH_ENV', None)
     try:
-        result = subprocess.run([bash_command(), str(source / 'install-companions.sh'), '--only-superpowers'],
-                                env=env, timeout=300)
+        result = run_script(source / 'install-companions.sh', '--only-superpowers', env=env, timeout=300)
         return 3 if result.returncode else 0
     except (OSError, subprocess.SubprocessError) as exc:
         print(f'superpowers: FAILED {exc}', file=sys.stderr)
@@ -213,10 +213,8 @@ def main(argv=None):
                     python = 'python' if os.name == 'nt' else 'python3'  # the usual names; Ubuntu has no "python"
                     print(f'{python} runtime/updater/cli.py --config "{paths.config}" --profile "{paths.profile}" rollback --backup "{backup}"')
                 if changes.left:
-                    print('Not removed, because they differ from what this version of Conductor installs: another '
-                          'version wrote them, you changed them, or another Conductor here uses them. Delete them '
-                          'yourself if nothing in them is yours or in use:')
-                    print(*(f'  {path}' for path in changes.left), sep='\n')
+                    print('Not removed; look into them, and delete yourself what is neither yours nor in use:')
+                    print(*(f'  {path}\n    {reason}' for path, reason in changes.left), sep='\n')
                 if changes.unread:
                     print('Could not be opened, so look into them yourself:')
                     print(*(f'  {name}' for name in changes.unread), sep='\n')
@@ -229,7 +227,11 @@ def main(argv=None):
             elif args.command == 'unregister':
                 remove_launchers(paths, args.dry_run)
             elif args.command == 'sync-companions':
-                return report_companions(paths, args.mode, False)
+                code = report_companions(paths, args.mode, False)
+                more = args.mode == 'update' and incomplete(paths, load_state(paths))
+                if more:
+                    print(more[0].upper() + more[1:])
+                return code
             elif args.command == 'rollback':
                 rollback(paths, args.backup)
                 print('Rollback complete; restart agent sessions to load restored rules.')

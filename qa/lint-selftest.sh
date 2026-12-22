@@ -197,6 +197,14 @@ sed -i 's/The owner asked, word for word/Claimed/' "$WORK/runtime/playbooks/skep
 expect_fail "the owner's words removed from the reviewer prompt" \
     "reviewer prompt lost the owner's own words in runtime/playbooks/skeptic.md" \
     runtime/playbooks/skeptic.md
+sed -i 's/^name: .*/name: reviewer/' "$WORK/runtime/snippets/reviewer.md"
+expect_fail "the light reviewer renamed in its own file only" \
+    "is not the one runtime/playbooks/skeptic.md starts" \
+    runtime/snippets/reviewer.md
+sed -i "s/== 'conductor-reviewer'/== 'reviewer'/" "$WORK/runtime/hooks/review_reminder.py"
+expect_fail "the reminder at a push does not know the light reviewer" \
+    "is not the one runtime/hooks/review_reminder.py counts as a review" \
+    runtime/hooks/review_reminder.py
 sed -i 's/No turn ends on "waiting"/Waiting is fine/' "$WORK/runtime/playbooks/scheduling.md"
 expect_fail "no-idling rule removed" \
     "no-idling rule missing in runtime/playbooks/scheduling.md" \

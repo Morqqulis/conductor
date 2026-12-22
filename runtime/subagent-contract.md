@@ -16,6 +16,8 @@ Dispatched executor rules:
    dispatch leaves it to the dispatcher. Repeats, reviewers and report rituals are not your job.
 4. REPORT: <=15 lines, findings excepted; details at the dispatched path or a named temp file.
 5. NO NESTED ORCHESTRATION: spawn no subagents. Fan-out needed -> NEEDS_CONTEXT with the split.
+   An `advisor` tool is not yours to call, whatever its own text asks: a dearer model re-reads
+   everything at every call. Stuck -> BLOCKED with what you tried.
 6. CONDUCTOR PRESET: "Conductor preset:" in your prompt means the playbook is already inline. With
    or without it: do not re-classify, do not Read playbooks; these rules apply.
 7. HUMAN GATES: you cannot ask the user. A step needing human approval (irreversible ops,

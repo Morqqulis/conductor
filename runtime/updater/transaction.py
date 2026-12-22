@@ -18,7 +18,8 @@ def plain(path):
         except FileNotFoundError:
             continue
         if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
-            raise ValueError(f"linked path refused: {part}")
+            raise ValueError(f"linked path refused: {part} is a link; "
+                             "put the file or folder itself in its place, then run this again")
     return path.resolve()
 
 
@@ -70,6 +71,7 @@ class Paths:
         """The path of a file with a key of its own, exactly as written; None for the others."""
         return {"state": self.runtime / "install-state.json", "language": self.runtime / "reply-language",
                 "settings": self.config / "settings.json", "claude-values": self.config / "CLAUDE.md",
+                "reviewer": self.config / "agents/conductor-reviewer.md",
                 "cursor-settings": self.profile / '.cursor/hooks.json',
                 "antigravity-settings": self.profile / '.gemini/config/hooks.json',
                 "lesson-inbox": self.runtime / 'lessons.md',
@@ -79,6 +81,14 @@ class Paths:
                 "cursor": self.runtime / "adapters/cursor/conductor-core.mdc",
                 "launcher": self.profile / ".local/bin/conductor",
                 "launcher.cmd": self.profile / ".local/bin/conductor.cmd"}.get(key)
+
+    def linked(self, key):
+        """Whether a link stands on the way to a file with a key of its own: its owner keeps it elsewhere."""
+        try:
+            plain(self.named(key))
+        except ValueError:
+            return True
+        return False
 
     def target(self, key):
         """The path to read or write for `key`; a link anywhere on the way is refused."""
@@ -196,6 +206,8 @@ def rollback(paths, backup):
             raise ValueError("invalid snapshot file list")
         restore = []
         for key, entry in snapshot["files"].items():
+            if key == 'reviewer' and paths.linked(key):
+                continue  # its folder was moved and linked since: no longer ours, as load_state holds
             path = paths.target(key)
             old = None if entry["before"] is None else base64.b64decode(entry["before"], validate=True)
             # Immutable dispatch cache may be executing this rollback. Like backups,
@@ -208,10 +220,14 @@ def rollback(paths, backup):
                 raise ValueError("invalid snapshot file mode")
             if current[0] == old and (old is None or os.name == 'nt' or current[1] == mode):
                 continue
+            if key == 'reviewer' and current[0] is None and entry["after"] is not None:
+                continue  # its owner deleted it since, the way to decline it: left out, as an update leaves it
             if digest(current[0]) != entry["after"]:
-                raise ValueError(f"rollback conflict, preserve later edit: {key}")
+                raise ValueError(f'rollback conflict: {key} ({path}) was {"deleted" if current[0] is None else "changed"} '
+                                 'after that update; nothing rolled back')
             if os.name != 'nt' and current[0] is not None and current[1] != entry.get('after_mode', mode):
-                raise ValueError(f"rollback conflict, preserve later permissions: {key}")
+                raise ValueError(f'rollback conflict: the permissions of {key} ({path}) were changed after that update; '
+                                 'nothing rolled back')
             restore.append((path, current, old, mode))
     except (TypeError, KeyError, UnicodeError, json.JSONDecodeError) as exc:
         raise ValueError("invalid update snapshot") from exc

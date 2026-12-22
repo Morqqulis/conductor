@@ -100,6 +100,7 @@ class ReminderTest(unittest.TestCase):
         before = self.record.read_bytes()
         reviews = (("Agent", {"description": "Skeptic: refute the claim"}),
                    ("Task", {"description": "x", "prompt": "Conductor preset: review|T2"}),
+                   ("Agent", {"description": "x", "prompt": "y", "subagent_type": "conductor-reviewer"}),
                    ("Skill", {"skill": "code-review"}),
                    ("Workflow", {"script": "export const meta = {name: 'review-changes'}"}))
         others = (("Agent", {"description": "Build the orders page", "prompt": "then review and audit it"}),

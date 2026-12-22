@@ -1,8 +1,10 @@
 """Managed update flow with real files, including personal data and changed source."""
+import base64
 import importlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -131,6 +133,153 @@ class InstallationTests(unittest.TestCase):
         self.assertEqual(state['scopes'], ['claude', 'global', 'values'])
         self.assertIn('runtime/core.md', state['files'])
         self.assertIn('codex', state['files'])
+
+    def link(self, name, target):
+        """A folder that leads elsewhere; Windows lets everybody make only a junction."""
+        target.mkdir(parents=True, exist_ok=True)
+        name.parent.mkdir(parents=True, exist_ok=True)
+        if os.name == 'nt':
+            import _winapi
+            _winapi.CreateJunction(str(target), str(name))
+        else:
+            name.symlink_to(target, target_is_directory=True)
+
+    def test_the_reviewer_is_installed_where_claude_code_looks_for_agents(self):
+        self.install(['global'])
+        reviewer = self.paths.config / 'agents/conductor-reviewer.md'
+        self.assertFalse(reviewer.exists(), 'without Claude Code nobody would read it')
+        self.install(['claude'])
+        source = self.source / 'runtime/snippets/reviewer.md'
+        self.assertEqual(reviewer.read_bytes(), source.read_bytes())
+        head = reviewer.read_text(encoding='utf-8').split('---')[1]
+        self.assertIn('\nname: conductor-reviewer\n', head)
+        self.assertIn('\ntools: Bash, Read, Grep, Glob, Write\n', head, 'without the line it gets every tool and service')
+        source.write_bytes(source.read_bytes() + b'One more rule.\n')
+        self.api.apply_update(self.paths, self.api.prepare(self.paths, self.source, 'a' * 40))
+        self.assertEqual(reviewer.read_bytes(), source.read_bytes())
+        reviewer.write_bytes(b'mine')
+        with self.assertRaisesRegex(ValueError, 'locally modified managed file: reviewer .*conductor-reviewer.md'):
+            self.api.prepare(self.paths, self.source, 'b' * 40)
+        self.assertEqual(reviewer.read_bytes(), b'mine')
+
+    def test_an_agents_folder_kept_elsewhere_stops_nothing_and_is_not_written_to(self):
+        elsewhere, agents = self.root / 'my own files', self.paths.config / 'agents'
+        self.link(agents, elsewhere)
+        self.install(['claude', 'values'])
+        self.assertEqual(list(elsewhere.iterdir()), [])
+        self.api.apply_update(self.paths, self.api.prepare(self.paths, self.source, 'a' * 40))
+        self.assertEqual(list(elsewhere.iterdir()), [])
+        agents.rmdir() if os.name == 'nt' else agents.unlink()  # the link itself
+        self.api.apply_update(self.paths, self.api.prepare(self.paths, self.source, 'b' * 40))
+        self.assertTrue((agents / 'conductor-reviewer.md').is_file())
+        moved = self.root / 'moved'  # and the other way round: moved away and linked afterwards
+        agents.rename(moved)
+        self.link(agents, moved)
+        before = (moved / 'conductor-reviewer.md').read_bytes()
+        self.api.apply_update(self.paths, self.api.prepare(self.paths, self.source, 'c' * 40))
+        self.assertEqual((moved / 'conductor-reviewer.md').read_bytes(), before)
+        self.assertNotIn('reviewer', self.api.load_state(self.paths)['files'])
+
+    def test_the_way_back_to_a_version_without_the_reviewer_is_open(self):
+        self.install(['claude'])
+        (self.source / 'runtime/snippets/reviewer.md').unlink()  # `conductor update --ref` of an earlier version
+        self.api.apply_update(self.paths, self.api.prepare(self.paths, self.source, 'a' * 40))
+        self.assertFalse(self.paths.target('reviewer').exists())
+        self.assertNotIn('reviewer', json.loads(self.paths.target('state').read_bytes())['files'],
+                         'the earlier version does not read a record with a key it does not know')
+
+    def test_a_deleted_reviewer_stays_away_until_the_installer_runs_again(self):
+        # Deleting the file is the way to do without it; every later update refused to go on.
+        self.install(['claude'])
+        reviewer = self.paths.target('reviewer')
+        reviewer.unlink()
+        source = self.source / 'runtime/snippets/reviewer.md'
+        for number, revision in enumerate('ab'):
+            source.write_bytes(source.read_bytes() + b'One more rule.\n')
+            self.api.apply_update(self.paths, self.api.prepare(self.paths, self.source, revision * 40))
+            self.assertFalse(reviewer.exists(), f'update {number + 1} brought it back')
+            self.assertIsNone(self.api.incomplete(self.paths, self.api.load_state(self.paths)))
+        self.api.apply_update(self.paths, self.api.prepare(self.paths, self.source, 'c' * 40, restore_missing=True))
+        self.assertEqual(reviewer.read_bytes(), source.read_bytes())
+        reviewer.unlink()
+        source.unlink()
+        self.api.apply_update(self.paths, self.api.prepare(self.paths, self.source, 'd' * 40))
+        self.assertNotIn('reviewer', json.loads(self.paths.target('state').read_bytes())['files'])
+
+    def test_the_reviewer_that_another_computer_put_there_stops_no_update(self):
+        # ~/.claude/agents may be one folder on two computers.
+        self.install(['claude'])
+        reviewer, source = self.paths.target('reviewer'), self.source / 'runtime/snippets/reviewer.md'
+        source.write_bytes(source.read_bytes() + b'One more rule.\n')
+        reviewer.write_bytes(source.read_bytes())  # the other computer was updated first
+        self.api.apply_update(self.paths, self.api.prepare(self.paths, self.source, 'a' * 40))
+        state = self.api.load_state(self.paths)
+        del state['files']['reviewer']  # installed before the release that brought it, the file came by itself
+        self.paths.target('state').write_bytes(self.api.encode(state))
+        self.assertIn('once more', self.api.incomplete(self.paths, state))
+        self.api.apply_update(self.paths, self.api.prepare(self.paths, self.source, 'b' * 40))
+        self.assertIn('reviewer', self.api.load_state(self.paths)['files'])
+        self.paths.target('state').write_bytes(self.api.encode(state))
+        reviewer.write_bytes(b'mine')
+        with self.assertRaisesRegex(ValueError, 'unmanaged file .*conductor-reviewer.md'):
+            self.api.prepare(self.paths, self.source, 'c' * 40)
+        advice = self.api.incomplete(self.paths, state)
+        self.assertIn(str(reviewer), advice)
+        self.assertNotIn('once more', advice, 'that update would refuse')
+
+    def test_an_update_is_rolled_back_though_the_agents_folder_was_linked_since(self):
+        self.install(['claude'])
+        agents, moved, core = self.paths.config / 'agents', self.root / 'moved', self.paths.target('runtime/core.md')
+        before = core.read_bytes()
+        for name in ('runtime/snippets/reviewer.md', 'runtime/core.md'):
+            (self.source / name).write_bytes((self.source / name).read_bytes() + b'One more rule.\n')
+        backup = self.api.apply_update(self.paths, self.api.prepare(self.paths, self.source, 'a' * 40))
+        agents.rename(moved)
+        self.link(agents, moved)
+        kept = (moved / 'conductor-reviewer.md').read_bytes()
+        self.api.rollback(self.paths, backup)
+        self.assertEqual(core.read_bytes(), before)
+        self.assertEqual((moved / 'conductor-reviewer.md').read_bytes(), kept)
+
+    def test_an_update_is_rolled_back_though_the_reviewer_was_deleted_since(self):
+        # Deleting that file is how a person declines the light reviewer; it must not cost them the way back.
+        self.install(['claude'])
+        core, reviewer = self.paths.target('runtime/core.md'), self.paths.target('reviewer')
+        before = core.read_bytes()
+        for name in ('runtime/snippets/reviewer.md', 'runtime/core.md'):
+            (self.source / name).write_bytes((self.source / name).read_bytes() + b'One more rule.\n')
+        backup = self.api.apply_update(self.paths, self.api.prepare(self.paths, self.source, 'a' * 40))
+        reviewer.unlink()
+        self.api.rollback(self.paths, backup)
+        self.assertEqual(core.read_bytes(), before)
+        self.assertFalse(reviewer.exists(), 'declined stays declined')
+        reviewer.write_bytes(b'as the update found it')
+        backup = self.api.Transaction(self.paths, {'reviewer': (None, 0o644)}).apply(lambda: None)
+        self.api.rollback(self.paths, backup)
+        self.assertEqual(reviewer.read_bytes(), b'as the update found it', 'what the update itself took away comes back')
+
+    def test_the_search_command_for_codex_runs_whatever_the_folder_of_python_is_called(self):
+        for name in ('R&D (x86)', "it's", 'cash$x', 'plain'):
+            with self.subTest(name):
+                folder = self.root / name
+                subprocess.run([sys.executable, '-m', 'venv', '--without-pip', str(folder)], check=True, timeout=60)
+                python = folder / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python3')
+                special = not re.fullmatch('[A-Za-z0-9_@%+=:,./-]+', python.as_posix())  # GitHub: RUNNER~1
+                self.assertTrue(special or name == 'plain')
+                self.install(['global'])
+                rules = self.api.payload(self.source, self.paths, ['global'], 'English', str(python))['codex'][0].decode()
+                line = next(line for line in rules.splitlines() if '--query' in line).strip('`').replace('...', 'save button')
+                self.assertEqual((line[0] in '\'"', 'needs `& `' in rules), (special,) * 2, line)
+                env = dict(os.environ, CONDUCTOR_LESSONS='')
+                env.pop('CONDUCTOR_LESSONS')
+                bash = importlib.import_module('installation').bash_command()
+                ran = subprocess.run([bash, '-c', line], env=env, capture_output=True, timeout=30)
+                self.assertIn(b'"status"', ran.stdout, ran.stderr)
+                if shutil.which('powershell'):
+                    command = ('& ' * special + line).encode('utf-16-le')
+                    ran = subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-EncodedCommand',
+                                          base64.b64encode(command).decode()], env=env, capture_output=True, timeout=60)
+                    self.assertIn(b'"status"', ran.stdout, ran.stderr)
 
     def test_unknown_file_collision_and_unsupported_source_are_refused(self):
         self.install(['global'])

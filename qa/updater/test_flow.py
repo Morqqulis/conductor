@@ -121,6 +121,36 @@ class FlowTests(unittest.TestCase):
                                            str(self.paths.profile), 'sync-companions', '--mode', 'update']), 0)
         self.assertEqual(sync.call_args.args[1], 'update')
 
+    def test_an_update_by_an_older_release_ends_with_the_way_to_the_file_it_did_not_know(self):
+        self.install(['claude'])
+        cli = importlib.import_module('cli')
+        args = ['--config', str(self.paths.config), '--profile', str(self.paths.profile)]
+
+        def said(*command):
+            with patch.object(cli, 'sync', create=True, return_value=[]), \
+                 contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(cli.main([*args, *command]), 0)
+            return out.getvalue()
+
+        def doctor():  # it inspects the installation it runs from
+            done = subprocess.run([sys.executable, '-B', str(self.paths.runtime / 'updater/cli.py'), *args, 'doctor'],
+                                  capture_output=True, encoding='utf-8', errors='replace', timeout=30)
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+            return done.stdout
+        companions = ('sync-companions', '--mode', 'update')  # the new code's part of such an update
+        self.assertNotIn('once more', said(*companions) + doctor())
+        self.paths.target('reviewer').unlink()
+        state = self.api.load_state(self.paths)
+        del state['files']['reviewer']
+        self.paths.target('state').write_bytes(self.api.encode(state))
+        self.assertIn('`conductor update` once more', said(*companions))
+        self.assertIn('`conductor update` once more', doctor())
+        with patch.object(cli, 'fetch', return_value={'source': self.source, 'commit': 'a' * 40}), \
+             patch.object(cli, 'fresh_companions', return_value=0):
+            said('update')
+        self.assertTrue(self.paths.target('reviewer').is_file())
+        self.assertNotIn('once more', said(*companions) + doctor())
+
     def test_companion_failure_preserves_verified_conductor(self):
         self.install(['global'])
         cli = importlib.import_module('cli')

@@ -33,6 +33,8 @@ def load_state(paths, optional=False):
         scopes = state['scopes']
         if not isinstance(scopes, list) or not scopes or any(s not in ('claude', 'global', 'values') for s in scopes):
             raise ValueError('invalid installed components')
+        if 'reviewer' in state['files'] and paths.linked('reviewer'):
+            del state['files']['reviewer']  # its folder was moved elsewhere since: no longer ours
         for key, entry in state['files'].items():
             paths.target(key)
             if key in ('state', 'settings', 'language', 'cursor-settings', 'antigravity-settings',
@@ -45,6 +47,19 @@ def load_state(paths, optional=False):
         return state
     except (KeyError, TypeError, UnicodeError, json.JSONDecodeError) as exc:
         raise ValueError('invalid installation state; nothing updated') from exc
+
+
+def incomplete(paths, state):
+    """What to do about a file that a release puts where the release before it never wrote: the update
+    to it is carried out by the older one. None when nothing is missing."""
+    if 'claude' not in state['scopes'] or 'reviewer' in state['files'] or paths.linked('reviewer'):
+        return None
+    place = paths.named('reviewer')
+    if read(place)[0] not in (None, read(paths.runtime / 'snippets/reviewer.md')[0]):
+        return (f'the light reviewer is not installed: Conductor has no record of writing the file {place}, and '
+                'updates stop at it. Rename or move that file, then run `conductor update`')
+    return ('run `conductor update` once more: this release adds a light reviewer '
+            f'({place}), a place the previous one did not know')
 
 
 def settings_audit(paths):
@@ -121,7 +136,10 @@ def register(paths, source, scopes):
 
 def prepare(paths, source, revision, *, restore_missing=False, replace_modified=False, keep_values=False):
     """An update calls this with no options: any managed file that is missing or differs from
-    the record stops it, and nothing is written. An explicit install may pass:
+    the record stops it, and nothing is written. Two things do not: a file that holds what this
+    update would write there (a folder shared with a computer that was updated first), and a
+    deleted reviewer. The user left that one out: it stays recorded and away until an explicit
+    install puts it back. An explicit install may pass:
 
     restore_missing   put back what the record lists but the disk lacks (a Conductor folder
                       copied to another computer brings the record without the files outside
@@ -136,16 +154,23 @@ def prepare(paths, source, revision, *, restore_missing=False, replace_modified=
     reply = language(paths)
     desired = payload(source, paths, state['scopes'], reply)
     observed = {key: read(paths.target(key)) for key in ('state', 'language', 'settings')}
-    replaced, released = [], []
+    replaced, released, left_out = [], [], {}
     for key, entry in state['files'].items():
         current = read(paths.target(key))
         observed[key] = current
         if current[0] is None:
             if restore_missing:
                 continue
+            if key == 'reviewer':
+                if desired.pop(key, None):
+                    left_out[key] = entry
+                continue
             raise ValueError(f'missing managed file: {key} ({paths.target(key)}); no files updated. '
                              'Run the installer again to restore it')
         if digest(current[0]) != entry['sha256'] or (os.name != 'nt' and current[1] != entry['mode']):
+            wanted = desired.get(key)
+            if wanted and current[0] == wanted[0] and (os.name == 'nt' or current[1] == wanted[1]):
+                continue
             if key == 'claude-values':
                 if keep_values or replace_modified:
                     released.append(key)
@@ -195,7 +220,7 @@ def prepare(paths, source, revision, *, restore_missing=False, replace_modified=
             changes['settings'] = (encode(value), mode)
     for key, value in desired.items():
         current = observed.get(key, read(paths.target(key)))
-        if key not in state['files'] and current[0] is not None and not (key.startswith('launch/') and current == value):
+        if key not in state['files'] and current[0] not in (None, value[0]):
             if not replace_modified:
                 raise unmanaged(paths, key)
             replaced.append(key)
@@ -203,9 +228,9 @@ def prepare(paths, source, revision, *, restore_missing=False, replace_modified=
         if current[0] != value[0] or (os.name != 'nt' and current[1] != value[1]):
             changes[key] = value
     for key in state['files'].keys() - desired.keys():
-        if not key.startswith('launch/') and key not in released:
+        if not key.startswith('launch/') and key not in released and key not in left_out:
             changes[key] = (None, 0o644)
-    new_state = dict(state, files=record(desired), revision=revision)
+    new_state = dict(state, files=record(desired) | left_out, revision=revision)
     if released:
         new_state['scopes'] = [scope for scope in state['scopes'] if scope != 'values']
     changes.replaced, changes.released, changes.moved_from = replaced, released, moved_from
@@ -229,10 +254,7 @@ def verify(paths, scopes=None):
     if 'claude' in scopes:
         settings_audit(paths)
         env = dict(os.environ, CLAUDE_CONFIG_DIR=str(paths.config))
-        env.pop('BASH_ENV', None)
-        shell = bash_command()
-        result = subprocess.run([shell, '--noprofile', '--norc', str(paths.runtime / 'hooks/session-start.sh')],
-                                capture_output=True, timeout=20, env=env)
+        result = run_script(paths.runtime / 'hooks/session-start.sh', env=env, capture_output=True, timeout=20)
         if result.returncode or b'CONDUCTOR-CORE-v1-7f3a' not in result.stdout:
             raise ValueError(f'installed session hook smoke test failed (exit {result.returncode})')
 
@@ -251,6 +273,14 @@ def bash_command():
     if shell is None:
         raise ValueError('Bash is required to verify the installed Claude hooks')
     return shell
+
+
+def run_script(script, *args, env, **options):
+    """A shell script, started by its path. Git Bash takes a ' in an argument that a Windows program hands to
+    it for a quote (a user called O'Brien), so the path travels in the environment."""
+    env = {key: value for key, value in env.items() if key != 'BASH_ENV'} | {'CONDUCTOR_SCRIPT': Path(script).as_posix()}
+    return subprocess.run([bash_command(), '--noprofile', '--norc', '-c',
+                           'exec "$BASH" --noprofile --norc "$CONDUCTOR_SCRIPT" "$@"', 'bash', *args], env=env, **options)
 
 
 def apply_update(paths, changes):

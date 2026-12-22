@@ -414,7 +414,7 @@ class StorageTests(unittest.TestCase):
         self.crash()
         manifest = self.out / "manifest.json"
         manifest.chmod(0o400)
-        with self.workspace.locked(), self.assertRaisesRegex(ValueError, "later permissions"):
+        with self.workspace.locked(), self.assertRaisesRegex(ValueError, "permissions of manifest.json .* were changed"):
             self.workspace.recover()
         self.assertEqual(manifest.stat().st_mode & 0o777, 0o400)
         self.assertEqual(manifest.read_bytes(), b'another manifest')

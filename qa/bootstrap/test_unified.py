@@ -309,6 +309,7 @@ class UnifiedTests(unittest.TestCase):
         self.run_install('--language', 'English')
         self.assertTrue((self.home / '.codex/AGENTS.md').is_file(), 'default installer omitted Codex')
         self.assertTrue((self.home / '.gemini/AGENTS.md').is_file())
+        self.assertTrue((self.config / 'agents/conductor-reviewer.md').is_file())
         self.assertIn(b'Answer in English', (self.home / '.codex/AGENTS.md').read_bytes())
         self.assertEqual(lessons.read_bytes(), b'my private lessons\n')
         snapshots = [json.loads(p.read_bytes()) for p in
@@ -323,6 +324,7 @@ class UnifiedTests(unittest.TestCase):
         self.run_install('--scope', 'global', '--language', 'Azerbaijani')
         self.assertTrue((self.home / '.codex/AGENTS.md').exists())
         self.assertFalse((self.config / 'settings.json').exists())
+        self.assertFalse((self.config / 'agents').exists())
         self.assertIn(b'Answer in Azerbaijani', (self.home / '.codex/AGENTS.md').read_bytes())
         # Shared memory maintenance is not a Claude-only feature.
         self.assertTrue((self.config / 'conductor/memory/migrate-lessons.sh').is_file())

@@ -42,7 +42,7 @@ class InstallTests(unittest.TestCase):
     def install(self, script, language="Russian", missing_python=False, expected=0):
         if missing_python:
             self.env.pop("CONDUCTOR_PYTHON", None)
-            for name in ("python3", "python"):
+            for name in ("python3", "python", "py"):
                 stub = self.bin / name
                 stub.write_text("#!/usr/bin/env bash\nexit 127\n", encoding="utf-8")
                 stub.chmod(0o755)

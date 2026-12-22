@@ -52,7 +52,7 @@ grep -q 'CONDUCTOR-SUB-v1' "$CONTRACT" || check 1 "subagent-contract.md missing 
 # is dead weight that no session will ever read.
 declare -A BUDGETS=(
     [debugging.md]=7000 [implementing.md]=7700 [investigating.md]=6000
-    [orchestration.md]=7400 [skeptic.md]=5800 [distill.md]=3900 [methods.md]=6000
+    [orchestration.md]=7400 [skeptic.md]=5000 [distill.md]=3900 [methods.md]=6000
     [verification.md]=5600 [scheduling.md]=5000 [project-rules.md]=3500
 )
 hook_texts="$(cat "$RUNTIME"/hooks/*.sh 2>/dev/null)"
@@ -79,6 +79,17 @@ done
 PROBES="$RUNTIME/snippets/probes.md"
 probes_chars=$(chars "$PROBES")
 [ "$probes_chars" -le 3600 ] || check 1 "probes.md over budget: $probes_chars/3600"
+# The light reviewer: skeptic.md starts it by the name its file gives it, and a name that no longer
+# matches makes every review fall back to a helper of twice the price, without a word. The reminder at
+# a push knows a review by the same name.
+REVIEWER="$RUNTIME/snippets/reviewer.md"
+reviewer_chars=$(chars "$REVIEWER")
+[ "$reviewer_chars" -le 2100 ] || check 1 "reviewer.md over budget: $reviewer_chars/2100"
+reviewer_name="$(sed -n 's/^name: //p' "$REVIEWER" | head -1)"
+[ -n "$reviewer_name" ] && grep -qF "\`$reviewer_name\`" "$RUNTIME/playbooks/skeptic.md" || \
+    check 1 "the reviewer's name in runtime/snippets/reviewer.md ('$reviewer_name') is not the one runtime/playbooks/skeptic.md starts"
+grep -qF "== '$reviewer_name'" "$RUNTIME/hooks/review_reminder.py" || \
+    check 1 "the reviewer's name in runtime/snippets/reviewer.md ('$reviewer_name') is not the one runtime/hooks/review_reminder.py counts as a review"
 
 # --- adapter digests: Antigravity truncates silently past its per-rule-file budget -----
 # Both digests are generated from adapters/core-body.md; a hand-edited target would be

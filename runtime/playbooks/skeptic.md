@@ -16,36 +16,28 @@ A reviewer policy the owner recorded replaces this list; several reviewers only 
 Anything smaller and safe: your own gate is the proof, a reviewer would only re-derive it.
 Before dispatching, go through the case list of implementing.md Step 3 against the final diff and
 repair what you find: a reviewer's round is for what you cannot see, not for what you skipped.
-The tree under review stands still during the round; a commit in a worktree of its own is still
-while other work goes on elsewhere. The round comes before the push; a change that went out without
-the round it was due gets it now, and the owner hears that it went out first.
+The tree under review stands still during the round; a commit in a worktree of its own lets other
+work go on elsewhere. The round comes before the push; a change that went out without it gets it
+now, and the owner hears that.
 
-## Dispatch prompt (verbatim, fill the <> slots; <report-file> lies OUTSIDE the repo tree)
+## Dispatch
+Helper type `conductor-reviewer`: shell and files only, and the review protocol is its own text, so
+it starts with a fraction of a general helper's context. The prompt is verbatim, fill the <> slots;
+<report-file> lies OUTSIDE the repo tree:
 ```
-You are an independent reviewer. Every claim below is UNVERIFIED until you check the artifact;
-rationales never downgrade severity.
 The owner asked, word for word: <every message that shapes this task, quoted>
 Changed: <diff command or paths>. How to run it: <command, test data>. The author claims: <lines>.
 Cases and places the author listed: <the list>.
-Work in this order:
-1. THE RIGHT THING? Compare the result with the owner's words: missing, extra, misread.
-2. What does the author's list lack - a case, a place, another path to the same goal?
-3. Break it: run the riskiest cases where you can; check claims against artifacts
-   (verification.md: scope, reuse).
-4. Is every sentence a person will read (messages, docs, the report) true to the code?
-Report EVERY finding, one line each: severity | file:line | what happens to whom | new, or there
-before this change | ran or read.
-DANGER = request not met, wrong result, lost data, wrong access or money. NOTICEABLE = a person
-will run into it. SMALL = the rest. Unsure -> say so, keep it. "None" is a good answer: invent
-nothing. Name each check you ran with its result, and what you could not verify.
-Full list in <report-file>; the final message carries the verdict and all DANGER and NOTICEABLE
-findings (no file possible -> every finding). No subagents. A missing input is BLOCKED naming it.
-Conductor preset: review|<tier> — skip Step 0 load. End with exactly one of DONE (this change
-brings nothing dangerous or noticeable) | BLOCKED (it does, or it could not be verified).
+Leave alone: <limits, recorded decisions that bear on it>.
+Report file: <report-file>
+Conductor preset: review|<tier>
 ```
+The proof needs a browser or a connected service, or there is no such type -> a general helper with
+the same prompt, opening with "First read <module base>/snippets/reviewer.md and work by it."
 
 ## After the report (the author's side)
-- Check each finding against the artifact yourself; a refuted one is answered with the fact.
+- Check each finding against the artifact yourself; a refuted one is answered with the fact. The
+  report file fills during the round: start on what it holds, repair after it.
 - Repair everything confirmed in ONE go, SMALL included. For each: search for the same defect
   elsewhere, and run Step 3's list on the repair itself — most of what second rounds find is a
   trace of the first repair.
@@ -63,7 +55,7 @@ brings nothing dangerous or noticeable) | BLOCKED (it does, or it could not be v
 
 ## Inline mode (no subagents, or a review with no /code-review skill)
 Your own work: in a SEPARATE message from the one that wrote it; another's diff: at once. Follow
-the prompt's four steps and its output form, then the rules above.
+the four steps and the output form of snippets/reviewer.md, then the rules above.
 
 ## Assumptions pass (before the verdict)
 "What must be TRUE for this to be correct?" List it, tag each PROVEN (ran or read) or ASSUMED:
@@ -79,7 +71,7 @@ most likely counterexample before they stand.
 
 ## A second model (optional)
 A model of another family has other blind spots. Only when `~/.claude/conductor/crossmodel.conf`
-exists (first line without `#` = the command, `<prompt>` its placeholder): put the prompt into a
-temp file, pass it as `"$(cat <file>)"`; at T3 probe with "Reply with exactly: pong" under an
-OUTER `timeout 25`, then dispatch under `timeout 300`. Its verdict is a report, never evidence.
-Unavailable -> the usual reviewer, and the report says so.
+exists (first line without `#` = the command, `<prompt>` its placeholder): put snippets/reviewer.md
+and the prompt into a temp file, pass it as `"$(cat <file>)"`; at T3 probe with "Reply with
+exactly: pong" under an OUTER `timeout 25`, then dispatch under `timeout 300`. Its verdict is a
+report, never evidence. Unavailable -> the usual reviewer, and the report says so.

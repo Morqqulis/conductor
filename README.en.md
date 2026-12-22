@@ -44,6 +44,7 @@ A default install changes only your user profile, never your projects:
 | Values file | `~/.claude/CLAUDE.md` | shared rules for quality and plain language |
 | Rules and helper programs | `~/.claude/conductor/` | the main rules, lesson memory, language choice |
 | Claude Code connection | `~/.claude/settings.json` | six small programs: they feed the rules into the conversation, keep a copy of a file before it is edited, and check a command before a commit |
+| Independent reviewer | `~/.claude/agents/conductor-reviewer.md` | a helper type of its own in Claude Code: it reads finished work and tries to break it |
 | Rules for Codex and Antigravity | `~/.codex/AGENTS.md`, `~/.gemini/AGENTS.md` | the same rules for those assistants |
 | The `conductor` command | `~/.local/bin/` | install, check, update and remove |
 | Backups | `~/.local/state/conductor/` | return to the previous state after a failure |
@@ -71,6 +72,7 @@ The rules are text the assistant reads, and reading text uses your plan's limits
 |---|---|
 | Start of a conversation | about 10 KB of rules and up to 9 KB of your recorded decisions and lesson-memory pointers |
 | Each of your messages | about 0.8 KB of reminder |
+| Each automatic notice (a command finished, a helper reported) | about 0.3 KB |
 | Each helper assistant the main one starts | about 3 KB |
 
 Measured in August 2026 on a short task, this came to about two extra assistant steps and
@@ -152,7 +154,8 @@ the opened folder is not taken for the project; on Windows the program cannot se
 - `bash`, `git`, Python 3.10+. The installers need it (they edit settings files that belong to
   other tools), and so do, at work, the copy of a file before an edit and everything listed below
   under "What Conductor does on its own". Without Python those silently do nothing; the rules
-  arrive all the same, and of your decisions only the newest that fit, `[always]` or not
+  arrive all the same, and of your decisions only the newest that fit, `[always]` or not.
+  On Windows a Python that has only the `py` command will do
 - Windows: Git for Windows with Git Bash; launch from ordinary PowerShell.
   Windows and Linux are checked in CI; macOS has not been separately verified
 - [Claude Code](https://claude.com/claude-code) — installed and logged in
@@ -191,6 +194,9 @@ or defaults to Russian. Set it explicitly with `-Language en` in PowerShell or r
 the pipeline's final `bash` with `bash -s -- --language en`.
 `--ref vX.Y.Z` or a full commit (PowerShell: `-Ref`) pins the version: both the second-stage
 bootstrap and the installed files come from it. An invalid value is refused before any download.
+To go back to an older version, run `conductor update --ref vX.Y.Z`. The installer of a version that
+does not know the file `conductor-reviewer.md` yet (every one before 22 December 2026, and `35bc7e1` of
+that day) does not go over a newer one: it answers `invalid managed runtime path` and changes nothing.
 Codes: `ru` for Russian, `en` for English, `az` for Azerbaijani.
 The installer replaces the global `~/.claude/CLAUDE.md` with the values file (the previous
 one is kept in a snapshot); `--skip-global-md` (PowerShell: `-SkipGlobalMd`) keeps your
@@ -284,13 +290,42 @@ part alone off, set `CONDUCTOR_COMMIT_IDENTITY=0`. To stop Claude Code from addi
 lines at all, set `"attribution": false` in its settings; personal settings do not reach
 cloud sessions - there the repository itself needs a `.claude/settings.json`.
 
-**Reminder about the independent reviewer.** Before a large piece of work is called done, one
-independent reviewer looks at it: another assistant that did not see how it was made and gets
-your request word for word. When 300 or more changed lines of code go to the main branch and
-the conversation held no such review, or most of the lines were written after it, the assistant
-sees one line next to the result of the push: start the review now, and tell you that the push
-came first. Nothing is refused. Tests, dependency lock files and built files do not count. A
-review is recognised by the title of the task given to a helper, by the line
+**Independent reviewer.** Before a large or dangerous piece of work is called done, another
+assistant looks at it: it did not see how the work was made, and it gets your request word for word.
+A helper type of its own is installed for that, `conductor-reviewer`: it has the command line and
+files but no browser and no connected services, so it has far less to read before it starts.
+Measured on one change with eight hidden mistakes: four such reviewers and two general helpers found
+all eight; such a reviewer cost 0.24 dollars, a general helper 0.48 (with many connected services; the
+fewer there are, the smaller the difference). Each proven finding goes into its report at once, so
+work on it can start while the review goes on. When the review needs a browser or a service, a
+general helper does it by the same rules.
+
+This helper type is one file, `~/.claude/agents/conductor-reviewer.md`; conversations started after
+the installation see it. If you do not want it, delete the file: updates do not bring it back, and a
+general helper reviews. Installing again does bring it back, and so does an update after you went back
+to a version without this file. If you change the file, the next update stops and names its full path
+and the command, as with any file of Conductor. If the `agents` folder is a link to another place,
+Conductor writes nothing there. A version that does not know this file (every one before 22 December
+2026, and `35bc7e1` of that day; `conductor status` shows yours) cannot install it: after an update from
+such a version run `conductor update` once more; `conductor doctor` reminds you of it. In cloud sessions
+the file appears when the cloud runs the setup script again.
+
+**Advisor.** Claude Code's settings can switch on an advisor (`advisorModel`): a stronger model,
+usually dearer than the main one, that re-reads the whole conversation at every call. Claude Code
+asks the assistant to call it in every task longer than a few steps. Measured on a small request,
+one such call took more than a minute and cost almost half the price of the conversation, while the
+same places were fixed without it ([report](qa/reports/reviewer-2026-12-22.md), in Russian). So
+Conductor asks to call it only for the choice of approach in large dangerous work and when the
+assistant is stuck, but not beside the independent reviewer. Helpers that get a part of the work are
+told not to call it at all. The setting itself is left alone. If you want it more or less often, say
+so; that is recorded as your decision.
+
+**Reminder about the independent reviewer.** When 300 or more changed lines of code go to the main
+branch and the conversation held no such review, or most of the lines were written after it, the
+assistant sees one line next to the result of the push: start the review now, and tell you that the
+push came first. Nothing is refused. Tests, dependency lock files and built files do not count. A
+review is recognised by the helper type `conductor-reviewer`, by the title of the task given to a
+helper, by the line
 `Conductor preset: review` in that task, by the name or the opening of a script for several
 helpers, and by the review command that was started; the other words of the task do not count. The
 reminder does not see a push made through PowerShell, one to another branch, or one written in an
@@ -575,7 +610,9 @@ preview is available and existing tasks are never replaced.
 Sequence and commands: [memory recovery guide](docs/memory-recovery.md) (Russian).
 
 Lesson maintenance also works without a source checkout: the installer ships
-`memory/migrate-lessons.sh` beside runtime; follow `playbooks/distill.md`.
+`memory/migrate-lessons.sh` beside runtime; follow `playbooks/distill.md`. It is one
+command: it files the lessons and names the ones that repeat earlier ones. The next run takes up an
+interrupted one, and a lesson already filed word for word is not filed again.
 Every session records and files its own lessons, in any project. A recurring lesson is a
 candidate for a rule: rules change only in the Conductor source, so the session looks for
 it (the `CONDUCTOR_SOURCE` variable or the `source-checkout` file in the Conductor folder;
@@ -583,16 +620,19 @@ not found - it asks once where the source lives and remembers the answer). Found
 the lesson into a rule itself; no source on this computer - it puts the candidate into
 `rule-candidates.md` in the Conductor folder, where a session that has the source picks it
 up.
-Session startup supplies memory locations, not a selection of recent entries. Once the
-task is known, the agent runs `memory/recall.py --query "task terms"` through Python 3
-using its absolute path and `--ledger` for the intended inbox. See `memory/recall.md`.
+In Claude Code and Codex the agent sees a ready search command from the start of the session, not a
+selection of recent entries. Once the task is known, it runs the command with the words of the
+request: `memory/recall.py --query "task words"` (Python 3 is needed). A short lesson is printed
+whole. See `memory/recall.md`.
 Search reads the inbox and full curated lessons, including files absent from the index.
-It retrieves lexical candidates: the agent judges meaning and applicability; synonyms
-and terms in another language can use an additional `--query`. Recency only breaks ties
+A word weighs the more, the rarer it is in the memory. The everyday words of a request are better
+left out: ten of them push out of the first five every fifth lesson that shares only two words with
+the request. It retrieves lexical candidates: the agent judges meaning and applicability; synonyms
+and terms in another language go into the same query. Recency only breaks ties
 in relevance. No matches means no unrelated recent fallback. Read failures and exceeded
 budgets return `PARTIAL`, not a successful empty result. Without Python, search files
 directly. Memory stays unchanged; no new database, service or migration is needed.
-Lesson maintenance is unchanged; recall does not need to repeat on every message.
+Recall does not need to repeat on every message.
 Uninstall preserves personal memory and unknown files by default. This does not replace
 a separate backup of the private repository against computer failure.
 
@@ -615,8 +655,9 @@ Lessons remain at their original location by default; `--keep-lessons` is compat
 Conductor itself is gone, `bash uninstall.sh --remove-lessons` from source removes them (in Git
 Bash). If the Conductor folder was deleted by hand, the `conductor` command can no longer start; use
 `bash uninstall.sh` (on Windows in Git Bash): it removes the hooks left in the settings, and the
-command and the rules for Codex and Antigravity when they are exactly what this version installs;
-the others it names and leaves. Recorded decisions (`decisions.md`) are never deleted.
+command, the reviewer's file and the rules for Codex and Antigravity when they are exactly what this
+version installs; the others it leaves and names, each with the reason. Recorded decisions
+(`decisions.md`) are never deleted.
 Personal `CLAUDE.md`, verification results, RTK, Graphify, Superpowers and project rules
 remain. Modified managed files or an unrecognized installation without a manifest cause
 refusal without deletion. Backups live in `~/.local/state/conductor/updates/`.
@@ -647,7 +688,7 @@ deploy/           the global CLAUDE.md
 tools/            digest builds, JSON config edits, lesson migration,
                   doctor.sh — install health check, the remover for older versions'
                   git hooks
-qa/               all.py — every GitHub check at once, with one command;
+qa/               all.py — the checks, all at once, with one command;
                   lint.sh — the linter for budgets, wiring, and wording;
                   lint-selftest.sh — the negative lint self-test;
                   settings-json-test.py — config-edit tests;
@@ -661,4 +702,5 @@ digest headers `adapters/*/header.*`, `deploy/global-CLAUDE.md`, and the shipped
 `tools/settings-json.py` and `tools/migrate-lessons.sh`; then
 `bash tools/build-digests.sh`, `bash qa/lint.sh` and an installer: the repository is the
 source of truth, and the live copies are always built from it. Before a push, `python qa/all.py`
-runs the same checks as GitHub, but at the same time instead of one after another.
+runs the checks at the same time, with the same command as GitHub. Only GitHub runs the smoke
+install and `shellcheck` (it looks for mistakes in shell scripts).

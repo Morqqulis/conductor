@@ -44,6 +44,7 @@ Standart quraşdırma layihələri deyil, yalnız istifadəçi profilinizi dəyi
 | Dəyərlər faylı | `~/.claude/CLAUDE.md` | keyfiyyət və sadə dil üçün ümumi qaydalar |
 | Qaydalar və köməkçi proqramlar | `~/.claude/conductor/` | əsas qaydalar, dərs yaddaşı, dil seçimi |
 | Claude Code ilə əlaqə | `~/.claude/settings.json` | altı kiçik proqram: qaydaları söhbətə ötürür, düzəlişdən əvvəl faylın nüsxəsini saxlayır, kommitdən əvvəl əmri yoxlayır |
+| Müstəqil yoxlayıcı | `~/.claude/agents/conductor-reviewer.md` | Claude Code-da ayrıca köməkçi növü: bitmiş işi oxuyur və onu sındırmağa çalışır |
 | Codex və Antigravity üçün qaydalar | `~/.codex/AGENTS.md`, `~/.gemini/AGENTS.md` | həmin köməkçilər üçün eyni qaydalar |
 | `conductor` əmri | `~/.local/bin/` | quraşdırma, yoxlama, yeniləmə və silmə |
 | Ehtiyat nüsxələr | `~/.local/state/conductor/` | nasazlıqdan sonra əvvəlki vəziyyətə qayıtmaq |
@@ -71,6 +72,7 @@ Qaydalar köməkçinin oxuduğu mətndir, oxunan mətn isə planınızın limitl
 |---|---|
 | Söhbətin əvvəli | təxminən 10 KB qayda və 9 KB-a qədər yazılmış qərarlarınız və dərs yaddaşı göstəricisi |
 | Hər mesajınız | təxminən 0,8 KB xatırlatma |
+| Hər avtomatik bildiriş (əmr bitdi, köməkçi hesabat verdi) | təxminən 0,3 KB |
 | Əsas köməkçinin işə saldığı hər köməkçi | təxminən 3 KB |
 
 2026-cı ilin avqustunda qısa tapşırıqda ölçmə köməkçinin təxminən iki əlavə addımı və
@@ -153,7 +155,8 @@ deposu layihə sayılmır; Windows-da proqram qovluğun sahibini görmür.
 - `bash`, `git`, Python 3.10+. O, quraşdırıcılara (başqa alətlərə məxsus ayar fayllarını
   redaktə edirlər) və iş zamanı düzəlişdən əvvəl faylın nüsxəsinə və aşağıda «Conductor özü nə
   edir» bölməsində sadalanan hər şeyə lazımdır. Python olmadan bunlar səssizcə işləmir; qaydalar
-  yenə də gəlir, qərarlarınızdan isə yalnız ən yeniləri, nə qədər sığırsa, `[always]` olsa belə
+  yenə də gəlir, qərarlarınızdan isə yalnız ən yeniləri, nə qədər sığırsa, `[always]` olsa belə.
+  Windows-da yalnız `py` əmri olan Python da yarayır
 - Windows: Git Bash daxil olan Git for Windows; adi PowerShell-dən başlatmaq olar.
   Windows və Linux CI-də yoxlanılır; macOS ayrıca yoxlanılmayıb
 - [Claude Code](https://claude.com/claude-code) — quraşdırılıb və daxil olunub
@@ -192,6 +195,10 @@ o da yoxdursa rus dili istifadə olunur. PowerShell-də `-Language az` əlavə e
 və ya konveyerin son `bash` əmrini `bash -s -- --language az` ilə əvəz edin.
 `--ref vX.Y.Z` və ya tam commit (PowerShell: `-Ref`) versiyanı sabitləyir: yükləyicinin ikinci
 mərhələsi də, quraşdırılan fayllar da ondan götürülür. Yanlış dəyər yükləmədən əvvəl rədd edilir.
+Köhnə versiyaya qayıtmaq üçün `conductor update --ref vX.Y.Z` işlədin. `conductor-reviewer.md` faylını
+hələ tanımayan versiyanın (22 dekabr 2026-cı ildən əvvəlkilərin hamısı və həmin günün `35bc7e1`
+versiyası) quraşdırıcısı yeni versiyanın üzərinə qurulmur: `invalid managed runtime path` cavabını verir
+və heç nəyi dəyişmir.
 Kodlar: `ru` — rus dili, `en` — ingilis dili, `az` — Azərbaycan dili.
 Quraşdırıcı qlobal `~/.claude/CLAUDE.md` faylını dəyərlər faylı ilə əvəz edir (əvvəlki fayl
 snapshot-da saxlanılır); `--skip-global-md` (PowerShell: `-SkipGlobalMd`) şəxsi faylınızı
@@ -288,13 +295,42 @@ edin. Claude Code-un belə sətirləri ümumiyyətlə əlavə etməməsi üçün
 `"attribution": false` qoyun; şəxsi ayarlar bulud sessiyalarına çatmır - orada depoda
 `.claude/settings.json` faylı lazımdır.
 
-**Müstəqil yoxlayıcı haqqında xatırlatma.** Böyük işə «hazırdır» deməzdən əvvəl ona bir müstəqil
-yoxlayıcı baxır: işin necə görüldüyünü görməmiş və tapşırığınızı sözbəsöz alan başqa köməkçi.
-Əsas budağa 300 və daha çox dəyişdirilmiş kod sətri gedirsə, söhbətdə isə belə yoxlama
-olmayıbsa və ya sətirlərin çoxu ondan sonra yazılıbsa, köməkçi göndərişin nəticəsinin yanında
-bir sətir görür: yoxlamanı indi başlatmaq və göndərişin ondan əvvəl olduğunu sizə demək. Heç nə
-qadağan edilmir. Testlər, asılılıq faylları və yığılmış fayllar sayılmır. Yoxlama köməkçiyə
-verilən tapşırığın adına, həmin tapşırıqdakı `Conductor preset: review` sətrinə, bir neçə köməkçi
+**Müstəqil yoxlayıcı.** Böyük və ya təhlükəli işə «hazırdır» deməzdən əvvəl ona başqa köməkçi baxır:
+o, işin necə görüldüyünü görməyib və tapşırığınızı sözbəsöz alır. Bunun üçün ayrıca köməkçi növü
+quraşdırılır, `conductor-reviewer`: onun əmr sətri və faylları var, brauzeri və qoşulmuş xidmətləri
+yoxdur, ona görə işə başlamazdan əvvəl xeyli az mətn oxuyur. Ölçmə — səkkiz gizli səhvi olan bir
+düzəliş: dörd belə yoxlayıcı və iki adi köməkçi səkkizini də tapdı; belə yoxlayıcı 0,24 dollara, adi
+köməkçi 0,48 dollara başa gəldi (qoşulmuş xidmətlər çox idi; onlar nə qədər azdırsa, fərq də o qədər
+azdır). Sübut olunmuş hər tapıntını o, dərhal hesabata yazır və yoxlama davam edərkən onun üzərində
+işə başlamaq olar. Yoxlama üçün brauzer və ya xidmət lazım olanda onu eyni qaydalarla adi köməkçi
+edir.
+
+Bu köməkçi növü bir fayldır: `~/.claude/agents/conductor-reviewer.md`; onu quraşdırmadan sonra
+başlanan söhbətlər görür. Lazım deyilsə, faylı silin: yeniləmələr onu qaytarmır, yoxlamanı isə adi
+köməkçi edir. Onu təkrar quraşdırma qaytarır, bir də bu faylı olmayan versiyaya qayıtdıqdan sonrakı
+yeniləmə. Faylı dəyişsəniz, növbəti yeniləmə dayanır, Conductor-un hər faylında olduğu kimi, tam yolu
+və əmri göstərir. `agents` qovluğu başqa yerə keçiddirsə, Conductor ora heç nə yazmır. Bu faylı
+tanımayan versiya (22 dekabr 2026-cı ildən əvvəlkilərin hamısı və həmin günün `35bc7e1` versiyası;
+sizinkini `conductor status` göstərir) onu özü quraşdırmır: belə versiyadan yeniləyəndən sonra
+`conductor update` əmrini bir dəfə də işə salın; bunu `conductor doctor` da xatırladır. Bulud
+sessiyalarında fayl bulud quraşdırma skriptini yenidən işlədəndə görünür.
+
+**Məsləhətçi.** Claude Code ayarlarında məsləhətçini açmaq olar (`advisorModel`): daha güclü, adətən
+əsas modeldən baha olan və hər çağırışda bütün söhbəti yenidən oxuyan model. Claude Code köməkçidən
+onu bir neçə addımdan uzun olan hər tapşırıqda çağırmağı xahiş edir. Kiçik bir tapşırıqdakı ölçmədə
+belə bir çağırış bir dəqiqədən çox çəkdi və söhbətin qiymətinin demək olar yarısına başa gəldi,
+düzəldilən yerlər isə onsuz da eyni idi ([hesabat](qa/reports/reviewer-2026-12-22.md), rus dilində).
+Ona görə Conductor onu yalnız böyük və təhlükəli işdə yol seçəndə və köməkçi dalana dirənəndə
+çağırmağı xahiş edir, müstəqil yoxlayıcının yanında isə yox. İşin bir hissəsini alan köməkçilərə onu
+ümumiyyətlə çağırmamaq tapşırılıb. Ayarın özünə toxunmur. Daha tez-tez və ya daha az istəyirsinizsə,
+deyin, bu sizin qərarınız kimi yazılacaq.
+
+**Müstəqil yoxlayıcı haqqında xatırlatma.** Əsas budağa 300 və daha çox dəyişdirilmiş kod sətri
+gedirsə, söhbətdə isə belə yoxlama olmayıbsa və ya sətirlərin çoxu ondan sonra yazılıbsa, köməkçi
+göndərişin nəticəsinin yanında bir sətir görür: yoxlamanı indi başlatmaq və göndərişin ondan əvvəl
+olduğunu sizə demək. Heç nə qadağan edilmir. Testlər, asılılıq faylları və yığılmış fayllar
+sayılmır. Yoxlama `conductor-reviewer` köməkçi növünə, köməkçiyə verilən tapşırığın adına, həmin
+tapşırıqdakı `Conductor preset: review` sətrinə, bir neçə köməkçi
 üçün ssenarinin adına və ya əvvəlinə və işə salınan yoxlama əmrinə görə tanınır; tapşırığın qalan
 mətni sayılmır. Xatırlatma PowerShell vasitəsilə göndərişi, başqa budağa göndərişi və qeyri-adi
 yazılmış göndərişi (məsələn, dəyişən vasitəsilə) görmür; terminal əmrləri ilə edilən düzəlişləri
@@ -435,7 +471,8 @@ bash install-project.sh --repo "/d/layihə/yolu"
 ```
 
 Quraşdırmadan sonra yeni qaydanı götürmələri üçün Cursor və Antigravity-ni yenidən başladın
-(quraşdırıcı orada öz hook-larını qoymur, yalnız köhnə Conductor qeydlərini silir). Qlobal əməliyyatlar nüsxələri saxlayır; ziddiyyət təkrar quraşdırmanı dayandırır.
+(quraşdırıcı orada öz hook-larını qoymur, yalnız köhnə Conductor qeydlərini silir). Qlobal
+əməliyyatlar nüsxələri saxlayır; ziddiyyət təkrar quraşdırmanı dayandırır.
 
 ## Graphify xəritəsinin təhlükəsiz yenilənməsi
 
@@ -539,15 +576,15 @@ Quraşdırıcılar onun qalıqlarını təmizləyir.
 
 ## Cavab dili harada dəyişdirilir
 
-Seçim üçün `conductor install --language az` işlədin; lazım olduqda `az` yerinə `ru` və ya
-`en` yazın. `Russian`, `English`, `Azerbaijani` tam adları da dəstəklənir. Qısa kodlarda
-böyük-kiçik hərf fərqi yoxdur; qaydalar yazılmazdan əvvəl kodlar tam dil adlarına çevrilir.
-PowerShell yükləyicisində `-Language az`, Bash quraşdırıcılarında `--language az` işlədin.
-Parametr verilmədikdə `install.sh` saxlanmış seçimlə menyu göstərir; Enter onu saxlayır.
-Dil parametri olmayan CLI və `conductor update` əvvəlki seçimi saxlayır. Seçim
-`~/.claude/conductor/reply-language` faylındadır; `conductor status` ilə yoxlamaq olar.
-Layihə üçün `install-project.sh` bu dili götürür; onun `--language` parametri yalnız layihəni dəyişir.
-Dili dəyişdikdən sonra agent sessiyalarını yenidən başladın; hazırlanmış Cursor qaydasını əl ilə tətbiq edin.
+Seçim üçün `conductor install --language az` işlədin; lazım olduqda `az` yerinə `ru` və ya `en`
+yazın. `Russian`, `English`, `Azerbaijani` tam adları da dəstəklənir. Qısa kodlarda böyük-kiçik hərf
+fərqi yoxdur; qaydalar yazılmazdan əvvəl kodlar tam dil adlarına çevrilir. PowerShell yükləyicisində
+`-Language az`, Bash quraşdırıcılarında `--language az` işlədin. Parametr verilmədikdə `install.sh`
+saxlanmış seçimlə menyu göstərir; Enter onu saxlayır. Dil parametri olmayan CLI və `conductor
+update` əvvəlki seçimi saxlayır. Seçim `~/.claude/conductor/reply-language` faylındadır; `conductor
+status` ilə yoxlamaq olar. Layihə üçün `install-project.sh` bu dili götürür; onun `--language`
+parametri yalnız layihəni dəyişir. Dili dəyişdikdən sonra agent sessiyalarını yenidən başladın;
+hazırlanmış Cursor qaydasını əl ilə tətbiq edin.
 
 Dil CLI tərcüməsinə deyil, agentlərin işinə aiddir: əmrlər və parametr adları dəyişmir.
 Ortaq qaydalar ingiliscə yazılsa da, agentlərə həm cavablar, həm də görünən düşünmə
@@ -583,22 +620,28 @@ Ardıcıllıq və əmrlər: [yaddaşın bərpası](docs/memory-recovery.md) (rus
 
 Dərslərə qulluq üçün mənbə kodunun surəti də lazım deyil: quraşdırıcı runtime yanında
 `memory/migrate-lessons.sh` yerləşdirir; qayda `playbooks/distill.md` faylındadır.
+Bu, bir əmrdir: dərsləri fayllara yerləşdirir və əvvəlkiləri təkrarlayanların adını çəkir.
+Yarımçıq qalan işi növbəti işə salma davam etdirir, sözbəsöz artıq yerləşdirilmiş dərs isə ikinci
+dəfə yazılmır.
 Hər sessiya öz dərslərini istənilən layihədə özü yazır və yerləşdirir. Təkrarlanan dərs
 qaydaya namizəddir: qaydalar yalnız Conductor mənbə kodunda dəyişir, ona görə sessiya onu
 axtarır (`CONDUCTOR_SOURCE` dəyişəni və ya Conductor qovluğundakı `source-checkout` faylı;
 tapmasa, mənbənin harada olduğunu bir dəfə soruşur və cavabı yadda saxlayır). Tapsa, dərsi
 özü qaydaya çevirir; bu kompüterdə mənbə yoxdursa, namizədi Conductor qovluğundakı
 `rule-candidates.md` faylına qoyur, mənbəsi olan sessiya onu oradan götürür.
-Sessiyanın əvvəlində son qeydlər deyil, yaddaşın ünvanları verilir. Tapşırıq məlum olduqda
-agent Python 3 vasitəsilə mütləq yolla `memory/recall.py --query "tapşırıq terminləri"`
-işlədir; lazımi jurnal `--ledger` ilə seçilir. Təlimat: `memory/recall.md`.
+Claude Code və Codex-də agent sessiyanın əvvəlindən son qeydləri deyil, hazır axtarış əmrini görür.
+Tapşırıq məlum olduqda onu xahişin sözləri ilə işə salır:
+`memory/recall.py --query "tapşırığın sözləri"` (Python 3 lazımdır). Qısa dərs bütöv çap olunur.
+Təlimat: `memory/recall.md`.
 Axtarış gələnləri və təsnif edilmiş dərslərin tam mətnini, indeksdə olmayan faylları da oxuyur.
+Söz yaddaşda nə qədər nadirdirsə, bir o qədər ağır çəkir. Xahişin adi sözlərini yazmamaq yaxşıdır:
+belə on söz xahişlə cəmi iki ortaq sözü olan hər beşinci dərsi ilk beşlikdən çıxarır.
 Sözlərə görə namizədlər tapılır; mənanı və tətbiq şərtlərini agent yoxlayır. Sinonimlər və
-başqa dildə terminlər əlavə `--query` ilə verilir. Yenilik yalnız uyğunluq bərabər olduqda
+başqa dildə terminlər eyni sorğuda verilir. Yenilik yalnız uyğunluq bərabər olduqda
 üstünlük verir. Uyğunluq yoxdursa, əlaqəsiz yeni dərslər göstərilmir. Oxuma xətaları və
 limitin aşılması uğurlu boş nəticə deyil, `PARTIAL` verir. Python yoxdursa, fayllarda birbaşa
 axtarış edilir. Yaddaş dəyişmir; yeni baza, xidmət və miqrasiya tələb olunmur.
-Dərslərə qulluq qaydaları dəyişməyib; axtarışı hər mesajda təkrarlamaq lazım deyil.
+Axtarışı hər mesajda təkrarlamaq lazım deyil.
 Silmə şəxsi yaddaşı və naməlum faylları standart olaraq saxlayır. Bu, kompüter nasazlığına
 qarşı şəxsi repozitorinin ayrıca ehtiyat nüsxəsini əvəz etmir.
 
@@ -620,9 +663,9 @@ axtarılan qovluğu və Windows üçün əmri göstərir.
 Dərslər standart olaraq əvvəlki yerində qalır; `--keep-lessons` bu rejimlə uyğundur. Conductor-un
 özü artıq yoxdursa, dərsləri mənbədən `bash uninstall.sh --remove-lessons` silir (Git Bash-də).
 Conductor qovluğu əl ilə silinibsə, `conductor` əmri artıq işə düşmür; `bash uninstall.sh` işlədin
-(Windows-da Git Bash-də): o, ayarlarda qalan qoşulmaları çıxarır, əmri, Codex və Antigravity
-qaydalarını isə yalnız bu versiyanın quraşdırdığı ilə tam eynidirsə silir; qalanlarının yolunu
-göstərir və saxlayır.
+(Windows-da Git Bash-də): o, ayarlarda qalan qoşulmaları çıxarır, əmri, yoxlayıcının faylını, Codex
+və Antigravity qaydalarını isə yalnız bu versiyanın quraşdırdığı ilə tam eynidirsə silir; qalanlarını
+saxlayır, hər birinin yolunu və səbəbini göstərir.
 Yazılmış qərarlar (`decisions.md`) heç vaxt silinmir.
 Şəxsi `CLAUDE.md`, yoxlama nəticələri, RTK, Graphify, Superpowers və layihə qaydaları qalır.
 Dəyişmiş idarə olunan fayl və ya manifesti olmayan naməlum quraşdırma silinmədən imtinaya
@@ -655,7 +698,7 @@ deploy/           qlobal CLAUDE.md
 tools/            digest yığımı, JSON konfiqlərin redaktəsi, dərslərin miqrasiyası,
                   doctor.sh — quraşdırmanın sağlamlıq yoxlaması, köhnə versiyaların
                   git-hook-larının təmizlənməsi
-qa/               all.py — GitHub-ın bütün yoxlamaları eyni anda, bir əmrlə; lint.sh —
+qa/               all.py — yoxlamalar, hamısı eyni anda, bir əmrlə; lint.sh —
                   büdcə, naqillənmə və ifadə linteri; lint-selftest.sh — lintin neqativ
                   özünütesti; settings-json-test.py — konfiq redaktəsinin testləri;
                   reports/ — nəzarət qrupunun ölçmələri və onunla müqayisə
@@ -668,4 +711,5 @@ Quraşdırılan hissənin dəyişiklikləri yalnız onun mənbələrində edilir
 quraşdırılan alətlər `tools/settings-json.py` və `tools/migrate-lessons.sh`; sonra
 `bash tools/build-digests.sh`, `bash qa/lint.sh` və quraşdırıcı: repozitori — həqiqət
 mənbəyidir, canlı nüsxələr həmişə ondan yığılır. Göndərməzdən əvvəl — `python qa/all.py`:
-GitHub-ın işlədəcəyi həmin yoxlamalar, amma növbə ilə yox, eyni anda.
+yoxlamalar eyni anda, GitHub-ın işlətdiyi həmin əmrlə. Sınaq quraşdırmasını və `shellcheck`-i (qabıq
+skriptlərində səhv axtarır) yalnız GitHub işə salır.

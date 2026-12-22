@@ -3,6 +3,7 @@ import json
 import unittest
 
 import test_cli as fixtures
+import test_installation
 
 
 class HealthTests(unittest.TestCase):
@@ -31,11 +32,29 @@ class HealthTests(unittest.TestCase):
         recall = self.config / 'conductor/memory/recall.md'
         recall.unlink()
         out = self.doctor(1)
-        self.assertIn('managed file changed since installation: runtime/core.md', out)
+        self.assertIn(f'managed file changed since installation: {core.resolve()} ', out)
         self.assertIn('managed file missing:', out)
         self.assertIn('updates refuse until', out)
         self.assertNotIn('reinstall', out)  # reinstall refuses too; never advise it here
         self.assertIn('Conductor is NOT fully active', out)
+
+    def test_a_reviewer_left_out_or_kept_elsewhere_is_told_not_counted_as_damage(self):
+        self.install('install.sh')
+        reviewer = self.config / 'agents/conductor-reviewer.md'
+        text = reviewer.read_bytes()
+        reviewer.unlink()
+        out = self.doctor(0)
+        self.assertIn('installation healthy (0 WARN)', out)
+        self.assertRegex(out, 'reviewer.*deleted.*installer')
+        reviewer.write_bytes(text + b'model: another\n')
+        self.assertIn(f'changed since installation: {reviewer.resolve()} ', self.doctor(1), 'the file, not its key')
+        reviewer.unlink()
+        moved = self.home / 'my own files'
+        reviewer.parent.rename(moved)
+        test_installation.InstallationTests.link(self, reviewer.parent, moved)
+        out = self.doctor(0)
+        self.assertIn('installation healthy (0 WARN)', out)
+        self.assertRegex(out, 'reviewer.*link')
 
     def test_broken_hook_registration_fails_and_is_not_called_outdated(self):
         self.install('install.sh')

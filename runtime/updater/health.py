@@ -8,7 +8,7 @@ and the Claude hooks must be registered and emit the core. Nothing is written or
 import os
 
 from deployment import settings_module, settings_object
-from installation import load_state, verify
+from installation import incomplete, load_state, verify
 from payload import language
 from recovery import pending
 from transaction import digest, read
@@ -36,7 +36,11 @@ def report(paths):
     emit('PASS', f"registered components: {', '.join(state['scopes'])}; {origin}")
 
     missing, modified, modes = [], [], []
+    reviewer = paths.named('reviewer')
+    left_out = 'reviewer' in state['files'] and not os.path.lexists(reviewer)  # its owner's choice, no damage
     for key, entry in sorted(state['files'].items()):
+        if key == 'reviewer' and left_out:
+            continue
         try:
             data, mode = read(paths.target(key))
         except ValueError as exc:
@@ -45,7 +49,7 @@ def report(paths):
         if data is None:
             missing.append(key)
         elif digest(data) != entry['sha256']:
-            modified.append(key)
+            modified.append(paths.target(key))
         elif os.name != 'nt' and mode != entry['mode']:
             modes.append(key)
     # Updates and reinstalls refuse while a managed file differs from the record (they never
@@ -59,7 +63,7 @@ def report(paths):
     for key in modes:
         emit('WARN', f'managed file permissions changed: {key}')
     if not missing and not modified:
-        emit('PASS', f"all {len(state['files'])} managed files match the installation record")
+        emit('PASS', f"all {len(state['files']) - left_out} managed files match the installation record")
 
     try:
         verify(paths, state['scopes'])
@@ -70,9 +74,17 @@ def report(paths):
         emit('FAIL', f'installed components do not run as installed: {exc}')
 
     if 'claude' in state['scopes']:
+        if paths.linked('reviewer'):
+            emit('PASS', f'the light reviewer is not kept up to date: a link leads to {reviewer}, and Conductor '
+                         'never writes through one. An ordinary helper reviews where that file is missing')
+        elif left_out:
+            emit('PASS', f'the light reviewer is left out: {reviewer} was deleted, so an ordinary helper reviews. '
+                         'The installer puts it back')
         if registration_is_previous_shape(paths):
             emit('WARN', 'hook registrations use an earlier release\'s shape - run `conductor update` '
                          'once more to register the current one')
+        if incomplete(paths, state):
+            emit('WARN', incomplete(paths, state))
     try:
         emit('PASS', f'reply language: {language(paths)}')
     except ValueError as exc:

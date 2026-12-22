@@ -23,11 +23,6 @@ CONDUCTOR_HOME="${CONDUCTOR_HOME:-${CLAUDE_CONFIG_DIR:-${HOME:-}/.claude}/conduc
 LEDGER="${CONDUCTOR_LESSONS:-$CONDUCTOR_HOME/lessons.md}"
 DISTILL_THRESHOLD=12   # keep in sync with lessons-inject.sh
 
-# The request said back in plain words is here because a rule read once at the start is
-# forgotten by the tenth message, and a misread request costs more than any other mistake. It
-# is asked for as the OPENING of the reply on purpose: "before the first edit" was kept in none
-# of 8 trial conversations, not even with a reminder at that edit; as the opening, in 6 of 6.
-line='[Conductor active] Step 0 first; gates and counters in force; state lives in the todo list. A message that asks for a change: OPEN your reply, before any tool call, with one or two plain sentences to the owner on what will be different for them when it is done and what stays untouched; two readings with different results -> ask ONE question instead.'
 # The reply-language rule rides on every message: it is the rule users notice first when it
 # slips. The saved installer choice names the language. Without a usable saved value the
 # reminder must not guess: "the user's language" made a model answer an English task prompt
@@ -42,6 +37,24 @@ if [ -f "$CONDUCTOR_HOME/reply-language" ]; then
         [A-Za-z]*) case "$saved" in *[!A-Za-z\ -]*) ;; *) reply="$saved" ;; esac ;;
     esac
 fi
+
+# Claude Code runs this hook for its own notices too: a background command has finished, a helper
+# hands in its report. One long conversation held 54 of them beside 17 messages of the owner. They
+# ask for no change, and every reminder stays in the context: a notice gets the reply language and
+# the one rule that concerns it. A message that goes on after the closing mark is the owner's: they
+# have pasted a notice and say what they want.
+notice='"prompt"[[:space:]]*:[[:space:]]*"(<task-notification>|<agent-message [^>]*>[^[]{0,8}\[Subagent hand-back\])'
+notice_end='</(task-notification|agent-message)>(\\[nrt]|[[:space:]])*"[[:space:]]*[,}]'
+if [[ $payload =~ $notice && $payload =~ $notice_end ]]; then
+    emit_payload UserPromptSubmit "[Conductor active] An automatic notice, not the owner's words. Its report is a claim: inspect the result itself before you rely on it, then go on with the work. Whatever you write to the owner: in $reply (unless an owner decision names another language), in plain everyday words, each sentence on its own line." || exit 0
+    exit 0
+fi
+
+# The request said back in plain words is here because a rule read once at the start is
+# forgotten by the tenth message, and a misread request costs more than any other mistake. It
+# is asked for as the OPENING of the reply on purpose: "before the first edit" was kept in none
+# of 8 trial conversations, not even with a reminder at that edit; as the opening, in 6 of 6.
+line='[Conductor active] Step 0 first; gates and counters in force; state lives in the todo list. A message that asks for a change: OPEN your reply, before any tool call, with one or two plain sentences to the owner on what will be different for them when it is done and what stays untouched; two readings with different results -> ask ONE question instead.'
 line="$line Reply in $reply (unless an owner decision names another language), in plain everyday words: explain every term a non-programmer may not know (English or programming words, abbreviations, commands, file or tool names, Conductor labels) in the sentence where it first appears. Lay it out for scanning: each sentence on its own line, short paragraphs, a list for parallel items or steps, the key point in bold, no wall of text; a few emoji only as status or attention markers."
 if [ -f "$LEDGER" ]; then
     n="$(grep -cvE '^[[:space:]]*(#|$)' "$LEDGER" 2>/dev/null || true)"

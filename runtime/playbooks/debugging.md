@@ -25,19 +25,21 @@ A fix may only follow a hypothesis that has been PROVEN against the reproduced s
    Check contradicts H -> back to step 2 with the new evidence; do not edit. A falsified
    hypothesis is a lesson: append one line to ~/.claude/conductor/lessons.md
    (date | trigger | rule).
-4. PRE-REGISTER the attempt: todo entry "attempt N: <H>" (T2+: step 6's test is already
+4. PRE-REGISTER the attempt in the todo list: "attempt N of 3: <H>" (T2+: step 6's test is already
    written and red). Only then edit — minimal fix at the
-   proven cause, not at the symptom site. ANY edit that changes program behavior is a fix
+   proven cause, not at the symptom site. The fix is new code: run implementing.md Step 3's
+   list on it first. ANY edit that changes program behavior is a fix
    attempt and MUST be pre-registered; an unregistered behavior-changing edit counts as a
    failed attempt.
-5. VERIFY: run the repro command fresh.
+5. VERIFY: run the repro command fresh, then walk the reporter's own path in the running
+   product: what they saw must be gone where they saw it.
    - A premise over a whole category ("the response always...", "every caller...") -> check the
      member it fails for (a branch splitting the category nearby) before trusting the fix.
    - Pass -> REACH: search the code for other instances of the same defect (the same expression,
      a copied formula, a sibling path to the same goal); fix each or name it unfixed. Then step 6.
-   Claims in the report: behavior that depends on cloud settings, external sign-in, a browser,
-   email or a third-party default is "not verified in the real environment" unless run in one;
-   "no warnings / no errors / nothing left" needs the FULL output scanned, with the count shown.
+   Not walked there, or it hangs on cloud settings, external sign-in, email or a third-party
+   default -> the report opens with "not verified in the real environment"; "nothing left" needs
+   the FULL output scanned, count shown.
    An automated run on the target platform exists (CI on that OS) -> use it BEFORE asking a
    person to test by hand: push a short-lived branch, read its result. A person's manual run
    is for what automation cannot reach.
@@ -83,12 +85,11 @@ git -c core.autocrlf=false apply -- "$own_patch"
 ```
 
 ## Before step 2, when the red is SUDDEN
-Ask whether the ENVIRONMENT is alive before hunting a regression: a stopped container, an
-expired credential, a full disk or a revoked token produces a red that looks exactly like
-broken code. Two tells that it is the environment: the failing tests are ones nobody edited,
-and they die on CONNECT/startup rather than on an assertion. Cascading panics from a dead
-dependency read as memory corruption in the output. A timeout while the machine is busy
-(an install, a build, another suite) is not a verdict on the code: rerun it alone.
+Is the ENVIRONMENT alive? A stopped container, an expired credential, a full disk or a revoked
+token looks exactly like broken code. Two tells: the failing tests are ones nobody edited, and
+they die on CONNECT/startup, not on an assertion (cascading panics read as memory corruption).
+A timeout while the machine is busy (install, build, another suite) is no verdict on the code:
+rerun it alone.
 
 ## Tripwires (in your own output)
 - "should work now" / "probably fixes" -> that is a hypothesis; run the repro command.

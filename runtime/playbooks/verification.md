@@ -2,8 +2,8 @@
 
 Load trigger: selecting checks, reusing evidence, or accepting delegated work.
 Conductor defines verification scope; workflow skills provide methods within it.
-Explicit project requirements and higher-priority instructions still apply. Do not silently
-disable a project's CI, hooks or required checks to shorten a task.
+Checks the project requires still apply, once per finished piece of work (core, WHO DECIDES
+WHAT). Do not silently disable a project's CI, hooks or required checks to shorten a task.
 
 ## Choose from observed impact
 Inspect the final diff and relevant context. Choose the smallest sufficient scope:
@@ -13,7 +13,7 @@ Inspect the final diff and relevant context. Choose the smallest sufficient scop
 | Display-only wording, comments, ordinary docs; no behavior/contract change or known dependent consumer | Inspect the diff; no tests, build or browser required |
 | Logic, configuration, dependencies or a known text-dependent consumer | Execute checks of the changed behavior and affected consumers |
 | Broad shared behavior or reach still unclear after inspection | Widen checks to cover the uncertainty, up to the full suite/build |
-| Explicit project requirement | Perform the required check or report the unmet requirement |
+| A check the project requires | Run it once, at the last point that asks for it, or report it as unmet |
 
 A button-label replacement with unchanged handler/markup and no known text consumer is the
 first row. Do not invent a speculative dependency hunt or an obligatory screenshot. A known
@@ -44,8 +44,9 @@ inspection-only completion remain valid; do not create a record for every edit. 
 and raw output may contain secrets; keep this local data private and outside Git.
 
 ## When execution is needed
-- New/changed behavior: add or select a test that distinguishes old from intended behavior;
-  include relevant boundary/error cases. For a fix, reproduce the original symptom first.
+- New/changed behavior: implementing.md Step 4 - what a person sees or does is walked live; a
+  test that tells old from intended behavior goes where a failure is dangerous, invisible or the
+  logic branches. For a fix, reproduce the original symptom first.
 - Use the project's actual runner and affected-test support when available; otherwise name a
   scoped test command. Discovery of a full-suite command does not make running it mandatory.
 - Widen when a shared interface, dependency/config change or failing result exposes more reach.

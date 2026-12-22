@@ -4,7 +4,11 @@
 set -u
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 GUARD="$ROOT/qa/no-warnings.sh"
-PYTHON="$(command -v python3 2>/dev/null || command -v python 2>/dev/null || true)"
+# On Windows python3 is often the Store stub: it is found, and exits non-zero untried.
+PYTHON=''
+for candidate in python3 python; do
+    "$candidate" -c '' >/dev/null 2>&1 && { PYTHON="$candidate"; break; }
+done
 [ -n "$PYTHON" ] || { echo "no-warnings-test: Python is required" >&2; exit 1; }
 failures=0
 

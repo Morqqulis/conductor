@@ -5,7 +5,8 @@ set -euo pipefail
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 PYTHON="${CONDUCTOR_PYTHON:-}"
 if [ -z "$PYTHON" ]; then
-    if command -v python3 >/dev/null 2>&1; then PYTHON=python3; else PYTHON=python; fi
+    # On Windows python3 is often the Store stub: it is found, and exits non-zero untried.
+    if python3 -c '' >/dev/null 2>&1; then PYTHON=python3; else PYTHON=python; fi
 fi
 cd "$ROOT/qa/updater"
 exec "$PYTHON" -B -m unittest -v \

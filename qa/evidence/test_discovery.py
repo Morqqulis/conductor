@@ -1,4 +1,5 @@
-"""Exercise optional evidence discovery on actual installed language surfaces."""
+"""What the installed rule texts carry in each language: the language itself, the rule that
+settles conflicts with a project's own rules, and where the optional saved evidence lives."""
 import unittest
 
 import test_install
@@ -21,10 +22,7 @@ class DiscoveryTests(unittest.TestCase):
                     for path in surfaces:
                         text = path.read_text(encoding="utf-8")
                         self.assertIn("Answer in " + language, text)
-                        self.assertIn("CLAUDE_CONFIG_DIR", text)
-                        self.assertIn("evidence/cli.py", text)
-                        self.assertIn("MATCH is not PASS", text)
-                        self.assertIn("Optional", text)
+                        self.assertIn("Who decides what", text)
                     playbook = (fixture.config / "conductor/playbooks/verification.md").read_text(encoding="utf-8")
                     self.assertIn("evidence/cli.py", playbook)
                     self.assertIn("MATCH is not PASS", playbook)

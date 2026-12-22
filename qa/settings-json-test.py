@@ -117,23 +117,14 @@ class SettingsJsonTest(unittest.TestCase):
                 f"{event} does not run {script}",
             )
 
-        # The test-run journal must see both outcomes, and only for Bash calls.
-        for event in ("PostToolUse", "PostToolUseFailure"):
-            entries = hooks.get(event)
-            self.assertIsInstance(entries, list, f"{event} event missing after install")
-            journal = [e for e in entries if "test-run-journal.sh" in json.dumps(e)]
-            self.assertEqual(len(journal), 1, f"expected exactly one {event} journal entry")
-            self.assertEqual(
-                journal[0].get("matcher"), "Bash",
-                f"{event} must be scoped to Bash; anything wider fires on every Read/Edit",
-            )
-        # Edit rituals: a snapshot before and a syntax check after every file-editing tool,
-        # and nothing else (a wider matcher would run Python on every Read and Bash call).
-        for event, script in (("PreToolUse", "pre-edit-snapshot.sh"), ("PostToolUse", "post-edit-check.sh")):
-            entries = [e for e in hooks.get(event, []) if script in json.dumps(e)]
-            self.assertEqual(len(entries), 1, f"expected exactly one {event} entry running {script}")
-            self.assertEqual(entries[0].get("matcher"), "Edit|Write|MultiEdit|NotebookEdit")
-        self.assertEqual(len(hooks["PostToolUse"]), 2, "PostToolUse: the journal and the syntax check")
+        # Nothing runs after a tool call: every such hook would slow each command or edit.
+        self.assertNotIn("PostToolUse", hooks)
+        self.assertNotIn("PostToolUseFailure", hooks)
+        # The edit helper: before every file-editing tool, and nothing else (a wider matcher
+        # would run Python on every Read and Bash call).
+        entries = [e for e in hooks.get("PreToolUse", []) if "pre-edit-snapshot.sh" in json.dumps(e)]
+        self.assertEqual(len(entries), 1, "expected exactly one PreToolUse entry running pre-edit-snapshot.sh")
+        self.assertEqual(entries[0].get("matcher"), "Edit|Write|MultiEdit|NotebookEdit")
         # The commit guard: before Bash calls only (it reads a command line, nothing else).
         guard = [e for e in hooks["PreToolUse"] if "commit-guard.sh" in json.dumps(e)]
         self.assertEqual(len(guard), 1, "expected exactly one PreToolUse entry running commit-guard.sh")
@@ -157,7 +148,7 @@ class SettingsJsonTest(unittest.TestCase):
         self.assertTrue(any("'Bash'" in error and "PreToolUse" in error for error in exact), exact)
         MODULE.install(data, CONDUCTOR_DIR, "bash")
         self.assertEqual(MODULE.audit(data, CONDUCTOR_DIR, "bash", exact=True), [])
-        self.assertEqual(MODULE.strip(data), 9)  # every Conductor command leaves, the guard included
+        self.assertEqual(MODULE.strip(data), 6)  # every Conductor command leaves, the guard included
         self.assertNotIn("hooks", data)
 
     # (2) install-hooks then strip-hooks is a round trip: foreign data is untouchable.
@@ -461,11 +452,10 @@ class SettingsJsonTest(unittest.TestCase):
             res = self.install()
             self.assertEqual(res.returncode, 0, f"install-hooks run #{i} failed: {res.stderr}")
         hooks = read_json(self.path)["hooks"]
-        for event in ("SessionStart", "SubagentStart", "UserPromptSubmit",
-                      "PostToolUse", "PostToolUseFailure", "PreToolUse"):
+        for event in ("SessionStart", "SubagentStart", "UserPromptSubmit", "PreToolUse"):
             ours = [e for e in hooks.get(event, []) if is_conductor_entry(e)]
             self.assertEqual(
-                len(ours), 2 if event in ("PostToolUse", "PreToolUse") else 1,
+                len(ours), 2 if event == "PreToolUse" else 1,
                 f"{event} holds {len(ours)} conductor entries after two installs; "
                 "a second install must replace the first, not stack on top of it",
             )
@@ -509,27 +499,44 @@ class SettingsJsonTest(unittest.TestCase):
         self.assertEqual(exact.returncode, 1)
         self.assertIn("matcher must be 'startup|resume|clear|compact|fork'", exact.stderr)
 
-    def test_install_without_edit_rituals_passes_default_audit_but_not_exact(self):
-        # Installs from before the edit rituals have neither PreToolUse nor the second
-        # PostToolUse entry. The old updater verifies them with this module: they must pass,
-        # and only the exact audit (which triggers a re-render) may flag them.
-        self.assertEqual(self.install().returncode, 0)
-        data = read_json(self.path)
-        del data["hooks"]["PreToolUse"]
-        data["hooks"]["PostToolUse"] = [e for e in data["hooks"]["PostToolUse"]
-                                        if "post-edit-check.sh" not in json.dumps(e)]
-        write_json(self.path, data)
+    def with_retired(self, data):
+        """`data` the way the previous release registered it: two recorders after tool calls."""
+        for event, matcher, script in (
+                ("PostToolUse", "Bash", "test-run-journal.sh"),
+                ("PostToolUseFailure", "Bash", "test-run-journal.sh"),
+                ("PostToolUse", "Edit|Write|MultiEdit|NotebookEdit", "post-edit-check.sh")):
+            data["hooks"].setdefault(event, []).append({"matcher": matcher, "hooks": [
+                {"type": "command", "command": f'bash "{CONDUCTOR_DIR}/hooks/{script}"', "timeout": 10}]})
+        return data
+
+    def test_registrations_of_earlier_releases_pass_until_the_next_install_removes_them(self):
+        # The updater installed with an earlier release verifies with this module: the shapes
+        # it finds must pass, or the update rolls back. Only the exact audit, which triggers
+        # the re-registration, may flag them. And every script they name must still exist.
         audit = ("audit-hooks", "--file", self.path, "--conductor-dir", CONDUCTOR_DIR)
-        self.assertEqual(run_tool(*audit).returncode, 0, run_tool(*audit).stderr)
-        exact = run_tool(*audit, "--exact")
-        self.assertEqual(exact.returncode, 1)
-        self.assertIn("PreToolUse", exact.stderr)
+        self.assertEqual(self.install().returncode, 0)
+        current = read_json(self.path)
+        previous = self.with_retired(read_json(self.path))
+        oldest = self.with_retired(read_json(self.path))
+        del oldest["hooks"]["PreToolUse"]
+        oldest["hooks"]["PostToolUse"].pop()  # from before the edit helper
+        for label, data in (("previous", previous), ("oldest", oldest)):
+            with self.subTest(label):
+                write_json(self.path, data)
+                self.assertEqual(run_tool(*audit).returncode, 0, run_tool(*audit).stderr)
+                self.assertEqual(run_tool(*audit, "--exact").returncode, 1)
+                self.assertEqual(self.install().returncode, 0)
+                self.assertEqual(read_json(self.path), current)
+        for entry in previous["hooks"]["PostToolUse"] + previous["hooks"]["PostToolUseFailure"]:
+            name = entry["hooks"][0]["command"].rsplit("/", 1)[1].rstrip('"')
+            script = os.path.join(os.path.dirname(TOOL), "..", "runtime", "hooks", name)
+            self.assertTrue(os.path.isfile(script), f"{name}: registered by older installs")
 
     def test_edit_ritual_registrations_are_checked_exactly(self):
         audit = ("audit-hooks", "--file", self.path, "--conductor-dir", CONDUCTOR_DIR)
         cases = {
-            "duplicate syntax check": lambda d: d["hooks"]["PostToolUse"].append(
-                [e for e in d["hooks"]["PostToolUse"] if "post-edit-check.sh" in json.dumps(e)][0]),
+            "a retired recorder twice": lambda d: self.with_retired(self.with_retired(d)),
+            "a retired recorder on every tool": lambda d: self.with_retired(d)["hooks"]["PostToolUse"][0].update(matcher="*"),
             "snapshot widened to every tool": lambda d: d["hooks"]["PreToolUse"][0].update(matcher="*"),
             "snapshot points at another script": lambda d: d["hooks"]["PreToolUse"][0]["hooks"][0].update(
                 command=d["hooks"]["PreToolUse"][0]["hooks"][0]["command"].replace("pre-edit-snapshot", "post-edit-check")),
@@ -623,7 +630,7 @@ class SettingsJsonTest(unittest.TestCase):
         cases.append(("path", wrong_path, "command"))
 
         timeout = json.loads(json.dumps(baseline))
-        timeout["hooks"]["PostToolUse"][0]["hooks"][0]["timeout"] = 9
+        timeout["hooks"]["PreToolUse"][0]["hooks"][0]["timeout"] = 9
         cases.append(("timeout", timeout, "timeout"))
 
         for label, data, reason in cases:

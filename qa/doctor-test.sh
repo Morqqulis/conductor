@@ -46,7 +46,11 @@ case "$DOCTOR_OUTPUT" in
 esac
 echo "PASS  foreign names do not satisfy the structural hook audit"
 
-PYTHON="$(command -v python3 2>/dev/null || command -v python 2>/dev/null || true)"
+# On Windows python3 is often the Store stub: it is found, and exits non-zero untried.
+PYTHON=''
+for candidate in python3 python; do
+    "$candidate" -c '' >/dev/null 2>&1 && { PYTHON="$candidate"; break; }
+done
 [ -n "$PYTHON" ] || { echo "doctor test: Python is required" >&2; exit 1; }
 "$PYTHON" "$SETTINGS_TOOL" install-hooks --file "$CLAUDE_HOME/settings.json" \
     --conductor-dir "$CONDUCTOR_DIR" --shell bash >/dev/null
@@ -92,14 +96,6 @@ case "$DOCTOR_OUTPUT" in
         exit 1
         ;;
 esac
-# A fresh install has no test runs yet; that is normal and must not raise a warning.
-if [ -e "$CONDUCTOR_DIR/test-runs.log" ] || ! grep -qF 'PASS  test-run journal: no test runs recorded yet' <<< "$DOCTOR_OUTPUT" \
-        || grep -qF 'WARN  test-run journal' <<< "$DOCTOR_OUTPUT"; then
-    printf '%s\n' "$DOCTOR_OUTPUT"
-    echo "doctor test: an empty test-run journal on a fresh install was not a quiet PASS" >&2
-    exit 1
-fi
-echo "PASS  empty test-run journal on a fresh install is not a warning"
 printf '%s\n' "$DOCTOR_OUTPUT"
 
 expect_runtime_failure() {

@@ -42,58 +42,56 @@ Do the named files/behaviors already exist? (Glob/Grep them — do not assume.)
 ### A. Existing surface
 1. Read the FULL touched regions, not just the target lines.
 2. About to change an exported/public contract -> run probes.md#caller-count FIRST.
-   Result >5 callers -> announce the re-tier (core rules) before the first edit.
+   Result >5 callers -> re-tier (core rules) before the first edit.
 3. Work in behavior-preserving steps; run the relevant check between steps, not only at the end.
-4. Scope fence: an adjacent edit is legal ONLY if declared BEFORE making it — a todo entry or
-   a line in the current message: "adjacent: <file> — <why>". The report aggregates the
-   declarations; an undeclared adjacent edit is the violation.
+4. Scope fence: an adjacent edit is legal ONLY if declared BEFORE making it — a line in the
+   current message: "adjacent: <file> — <why>". The report aggregates the declarations; an
+   undeclared adjacent edit is the violation.
    Tripwire: "while I'm here" -> declare or skip.
 
 ### B. New surface
 1. At T3 (or any new architecture): draft TWO distinct approaches with a one-paragraph
-   trade-off each, and state in the plan why the winner wins. The first idea is a candidate,
-   not a decision.
+   trade-off each, and state in the plan why the winner wins.
 2. Contracts first: write the types/interfaces/boundaries and name where they integrate.
 3. Implement against those contracts.
 
-## Step 3 — Vague requests (T1/T2)
-State "Assuming: <defaults>" and implement against it. Ask only correctness-critical unknowns,
-grouped into ONE block, not one question per item.
+## Step 3 — Cases, before the first edit
+Reviewers find most real defects here: a case nobody thought of, a place forgotten, a sentence
+wider than the code. Listed first they cost minutes; found later, a round. T2+: write the list
+(T1: run through it), strike what cannot happen, treat the rest as requirements:
+- nothing, one, very many; zero, negative, exactly the limit; wrong type, long text, other
+  alphabets, odd paths;
+- it fails halfway, is repeated or interrupted; the other service is slow, down or answers anew;
+- two people or two runs at once; data changed in between; old data and versions meet new code;
+- a person without the right to it; somebody else's record;
+- PLACES: every screen, email, document, export, API and command that shows or uses the thing,
+  every path a person takes to the same goal, every other copy of the rule or defect: search,
+  list the hits;
+- WORDS: each sentence a person will read about the system -> the code that makes it true;
+- "always", "every" in your premise -> WHICH members? The odd one is the acceptance case.
+Before "done" each line is handled and proven, or named as open. The reviewer gets this list.
+Vague request: name your defaults in SAY BACK or once the code calls for one ("Assuming: ...");
+ask only what changes the result, in ONE block.
 
-## Step 4 — Tests
-Use verification.md first: display-only text, comments or ordinary docs need diff inspection,
-not a token test/build. Changed behavior -> probes.md#test-runner-discovery; test affected
-paths/consumers. New or changed behavior needs a discriminating failing test first, not only
-new branches. No runner -> execute the affected path; claim narrowly.
-Measure preconditions: create explicit fixtures/markers, measure budgets before writes,
-check ALL members, and fake environments completely so no action leaks into real state.
-Read what ran: counts, interleavings and bytes, not only exit codes. Zero tests or an
-unreachable race can pass. Source assertions anchor on symbols/normalized text, not formatting.
-Tests that deceive: a threshold is tested AT its boundary (exactly half under "more than half");
-a test that pins a date leaves no real clock anywhere, database column defaults included; a
-"never leaks" test feeds input that could leak.
-Claims in the report: behavior that depends on cloud settings, external sign-in, a browser,
-email or a third-party default is "not verified in the real environment" unless run in one;
-"no warnings / no errors / nothing left" needs the FULL output scanned, with the count shown.
-An automated run on the target platform exists (CI on that OS) -> use it BEFORE asking a
-person to test by hand: push a short-lived branch, read its result. A person's manual run is
-for what automation cannot reach.
-A NEW guard needs proof at T2+ that its test bites: seen failing on its ASSERTION BEFORE the
-guard existed (red first: same test, base, environment), else `conductor/evidence/falsify.py` (debugging.md step 6) or, for hunks sharing
-a file with the test, an isolated copy; fail, then pass.
-Paste both outputs; narrative is not proof. Reuse only while relevant inputs stay unchanged.
-A guard that reads source text (grep for a literal, a match count) proves one spelling, not the
-class; prefer the compiler, linter or type boundaries.
-A premise stated over a whole category ("the response always has X", "every caller passes Y")
--> ask WHICH members; a branch that splits the category nearby (a 204 with no body, a second
-caller) is the tell. Make that member the acceptance test.
-Integrity guards run when their invariant is affected (registrations, naming, config),
-not on every task. Explicit project-required checks still apply; see verification.md.
-
-## Reach — before "done" and before any text leaves the session
-List every place that shows or uses the changed thing (screens, emails, documents, public
-pages, programmatic access), every path a person takes to the same goal, and every other
-instance of the same class of defect. Each one is checked or named as unchecked.
+## Step 4 — Proof: live first, tests where they earn their place
+Scope and reuse: verification.md. Display-only text, comments, ordinary docs: diff inspection.
+1. LIVE. What a person sees or does is walked as they would, start to end, in the running product
+   (browser, app, command) with realistic data and the riskiest case above; look at the result
+   they get. Not possible -> "not verified in the real environment", said at the top of the report;
+   so is anything that hangs on cloud settings, external sign-in, email or a third-party default.
+2. A TEST where a failure would be dangerous (money, rights, data, keys), invisible to the eye, or
+   the logic branches (calculation, parser, state), and for a fixed defect that could return. One
+   discriminating test per behavior, in an existing file first; none for wording, layout or wiring
+   the live walk shows. No runner (probes.md#test-runner-discovery) -> execute the path.
+3. A test counts once seen failing on its ASSERTION without the change: red first (same test, base,
+   environment), else `conductor/evidence/falsify.py` (debugging.md step 6) or an isolated copy;
+   paste both outputs.
+Tests that deceive: zero tests ran; a race that cannot happen; a threshold not tested AT its
+boundary; a pinned date beside a real clock (database defaults too); a "never leaks" test whose
+input could not leak; a grep for one spelling (prefer the compiler, linter or types). Read counts
+and output, not only exit codes; fixtures must not touch real state.
+"No warnings / no errors / nothing left" needs the FULL output scanned, with the count shown.
+CI on the target platform exists -> use it before asking a person to test by hand.
 
 ## Cleanup sweep — any delete, rename, or move (file, symbol, config key, DB object)
 Search the old name across code, configs, docs and deployed/generated copies. Complete

@@ -169,14 +169,22 @@ sed -i 's/not verified in the real environment/fine/' "$WORK/runtime/playbooks/i
 expect_fail "reality line removed from a loaded playbook" \
     "reality/absence claims missing in runtime/playbooks/implementing.md (verification.md alone is rarely loaded)" \
     runtime/playbooks/implementing.md
-sed -i 's#conductor/evidence/plan.py#the map file#' "$WORK/runtime/playbooks/scheduling.md"
-expect_fail "computed plan state removed from the rule" \
-    "computed plan state (evidence/plan.py) missing in runtime/playbooks/scheduling.md" \
+sed -i 's/and never multiplied/and always repeated/' "$WORK/runtime/core.md"
+expect_fail "who-decides rule removed" \
+    "who-decides rule (a project's required check runs once) missing in runtime/core.md" \
+    runtime/core.md
+sed -i 's/what will be different for them/the plan/' "$WORK/runtime/hooks/user-prompt.sh"
+expect_fail "say-back rule removed" \
+    "say-back rule (the request in plain words before the first edit) missing in runtime/hooks/user-prompt.sh" \
+    runtime/hooks/user-prompt.sh
+sed -i 's/The owner asked, word for word/Claimed/' "$WORK/runtime/playbooks/skeptic.md"
+expect_fail "the owner's words removed from the reviewer prompt" \
+    "reviewer prompt lost the owner's own words in runtime/playbooks/skeptic.md" \
+    runtime/playbooks/skeptic.md
+sed -i 's/No turn ends on "waiting"/Waiting is fine/' "$WORK/runtime/playbooks/scheduling.md"
+expect_fail "no-idling rule removed" \
+    "no-idling rule missing in runtime/playbooks/scheduling.md" \
     runtime/playbooks/scheduling.md
-rm -f "$WORK/runtime/evidence/plan_state.py"
-expect_fail "the plan state program does not ship" \
-    "runtime/evidence/plan_state.py missing: scheduling.md depends on it" \
-    runtime/evidence/plan_state.py
 sed -i 's/other instances of the same defect/nothing else/' "$WORK/runtime/playbooks/debugging.md"
 expect_fail "reach rule for fixes removed" \
     "reach rule for fixes (other instances of the same defect) missing in runtime/playbooks/debugging.md" \

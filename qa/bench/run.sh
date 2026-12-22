@@ -194,11 +194,11 @@ if [ "$ARM" = 'conductor' ]; then
     CORE_SENTINEL_PRESENT=true
     SETTINGS_RENDERED="$INVOCATION/arm-conductor-settings.json"
     python - "$(winp "$QA/arm-conductor-settings.template.json")" "$(winp "$SETTINGS_RENDERED")" \
-        "$RENDERED_MODULE_BASE" "$(winp "$INVOCATION/bench-journal.log")" "$(winp "$INVOCATION/no-lessons.md")" <<'PY'
+        "$RENDERED_MODULE_BASE" "$(winp "$INVOCATION/no-lessons.md")" <<'PY'
 import json, pathlib, sys
-src, dst, tree, journal, lessons = sys.argv[1:6]
+src, dst, tree, lessons = sys.argv[1:5]
 text = pathlib.Path(src).read_text(encoding="utf-8")
-text = text.replace("__TREE__", tree).replace("__JOURNAL__", journal).replace("__LESSONS__", lessons)
+text = text.replace("__TREE__", tree).replace("__LESSONS__", lessons)
 data = json.loads(text)
 data.pop("_comment", None)
 pathlib.Path(dst).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8", newline="\n")

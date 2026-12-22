@@ -5,11 +5,11 @@
     "arms share the machine's real authentication - the credential-copy revocation problem",
     "that killed the v1 instrument cannot occur.",
     "",
-    "The hook set mirrors what tools/settings-json.py installs for real. CONDUCTOR_LESSONS",
-    "points every lessons consumer at a nonexistent file: the bench must not inject this",
-    "machine's live lessons (a confound) and must not trip DISTILL DUE mid-scenario.",
-    "CONDUCTOR_TEST_JOURNAL keeps fixture runs out of the live journal, whose whole purpose",
-    "is evidence from real work."
+    "The hook set mirrors what tools/settings-json.py installs for real, except the two",
+    "PreToolUse entries (edit snapshots, commit guard): they carry no rule text and would",
+    "write into the live Conductor folder. CONDUCTOR_LESSONS points every lessons consumer at",
+    "a nonexistent file: the bench must not inject this machine's live lessons (a confound)",
+    "and must not trip DISTILL DUE mid-scenario."
   ],
   "hooks": {
     "SessionStart": [
@@ -32,22 +32,6 @@
       {
         "hooks": [
           { "type": "command", "command": "CONDUCTOR_LESSONS=\"__LESSONS__\" bash \"__TREE__/hooks/user-prompt.sh\"", "timeout": 10 }
-        ]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": "Bash",
-        "hooks": [
-          { "type": "command", "command": "CONDUCTOR_TEST_JOURNAL=\"__JOURNAL__\" bash \"__TREE__/hooks/test-run-journal.sh\"", "timeout": 10 }
-        ]
-      }
-    ],
-    "PostToolUseFailure": [
-      {
-        "matcher": "Bash",
-        "hooks": [
-          { "type": "command", "command": "CONDUCTOR_TEST_JOURNAL=\"__JOURNAL__\" bash \"__TREE__/hooks/test-run-journal.sh\"", "timeout": 10 }
         ]
       }
     ]

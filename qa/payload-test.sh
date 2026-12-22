@@ -8,7 +8,12 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=../runtime/hooks/payload.sh
 . "$ROOT/runtime/hooks/payload.sh" || { echo "payload-test: cannot source payload.sh" >&2; exit 2; }
-PYTHON="$(command -v python3 || command -v python)" || { echo "payload-test: Python required" >&2; exit 2; }
+# On Windows python3 is often the Store stub: it is found, and exits non-zero untried.
+PYTHON=''
+for candidate in python3 python; do
+    "$candidate" -c '' >/dev/null 2>&1 && { PYTHON="$candidate"; break; }
+done
+[ -n "$PYTHON" ] || { echo "payload-test: Python required" >&2; exit 2; }
 # The decoder below must read UTF-8 and write raw bytes on every OS: Windows consoles default
 # to a legacy code page, and text-mode stdout turns every \n into \r\n.
 export PYTHONIOENCODING=utf-8

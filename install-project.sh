@@ -50,7 +50,7 @@ if [ "$LANGUAGE_SET" -eq 1 ]; then
     LANGUAGE="$(normalize_reply_language "$LANGUAGE")"
     validate_reply_language "$LANGUAGE" || exit 2
 else
-    saved="$(saved_reply_language "${CLAUDE_CONFIG_DIR:-$HOME/.claude}")"
+    saved="$(normalize_reply_language "$(saved_reply_language "${CLAUDE_CONFIG_DIR:-$HOME/.claude}")")"
     if [ -n "$saved" ] && validate_reply_language "$saved" 2>/dev/null; then
         LANGUAGE="$saved"
     else

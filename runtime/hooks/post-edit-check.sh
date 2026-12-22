@@ -1,16 +1,6 @@
 #!/usr/bin/env bash
-# Conductor edit ritual (check): hands the hook payload to runtime/hooks/edit_guard.py.
-# See that file for what it does. Fails OPEN: no Python, a slow disk or a broken payload
-# never blocks an edit.
-set -uo pipefail
-payload=''
-IFS= read -r -d '' -t 2 payload || true
-[ -n "$payload" ] || exit 0
-GUARD="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/edit_guard.py"
-[ -f "$GUARD" ] || exit 0
-# python3 first; on Windows python3 is often the Store stub, which exits non-zero untried.
-for c in python3 python; do
-    command -v "$c" >/dev/null 2>&1 || continue
-    printf '%s' "$payload" | "$c" -B "$GUARD" check 2>/dev/null && exit 0
-done
+# Retired: does nothing. It used to check the syntax of every edited file (3 finds in 41,164 edits).
+# The file stays because an update carried out by an updater older than 2026-11-04 keeps the
+# registrations of its own release in settings.json, and a registered script that is missing
+# would print an error on every call. The next install or update removes the registration.
 exit 0

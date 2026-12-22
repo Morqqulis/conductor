@@ -47,11 +47,17 @@ SESSION_MATCHER = "startup|resume|clear|compact|fork"
 # rolls back. The exact audit (used to decide whether to re-render) still flags it, and the
 # next update or reinstall writes the current matcher.
 LEGACY_SESSION_MATCHERS = ("startup|resume|clear|compact",)
-# Edit rituals (runtime/hooks/edit_guard.py): a pre-edit snapshot and a post-edit syntax
-# check on every file-editing tool. Installs from before them lack these two entries; the
-# default audit accepts that (an update run by the old updater must not roll back), the
-# exact audit flags it so the next install or update registers them.
+# The edit helper (runtime/hooks/edit_guard.py) runs before every file-editing tool: it keeps
+# the file as it was and passes on the owner's decisions for that part of the project.
 EDIT_MATCHER = "Edit|Write|MultiEdit|NotebookEdit"
+# Registrations of earlier releases that install() no longer writes (event, matcher, script).
+# The default audit accepts them, the exact audit flags them so that the next install or
+# update removes them. Until then they run the empty scripts kept under the same names.
+RETIRED = (
+    ("PostToolUse", "Bash", "test-run-journal.sh"),
+    ("PostToolUseFailure", "Bash", "test-run-journal.sh"),
+    ("PostToolUse", EDIT_MATCHER, "post-edit-check.sh"),
+)
 
 
 def load(path: str) -> dict:
@@ -265,17 +271,11 @@ def install(data: dict, conductor_dir: str, shell: str) -> None:
     add("SubagentStart", {"hooks": [cmd("subagent-start.sh")]})
     add("UserPromptSubmit", {"hooks": [cmd("user-prompt.sh")]})
 
-    # The test-run journal observes; it never blocks. Both outcomes are registered because the
-    # two events carry opposite results and a journal that only sees successes proves nothing.
-    # The Bash matcher keeps it off every Read/Edit call - the cheapest optimisation available.
-    for event in ("PostToolUse", "PostToolUseFailure"):
-        add(event, {"matcher": "Bash", "hooks": [cmd("test-run-journal.sh")]})
     add("PreToolUse", {"matcher": EDIT_MATCHER, "hooks": [cmd("pre-edit-snapshot.sh")]})
-    add("PostToolUse", {"matcher": EDIT_MATCHER, "hooks": [cmd("post-edit-check.sh")]})
     # The commit guard (runtime/hooks/commit_guard.py) is the one hook that can refuse a
     # command: a `git commit` / `git push` joined to an earlier step so that the step's
-    # failure cannot stop it. Installs from before it lack this entry; like the edit rituals,
-    # the default audit accepts that and the exact audit registers it on the next update.
+    # failure cannot stop it. Installs from before these two entries lack them: the default
+    # audit accepts that and the exact audit registers them on the next update.
     add("PreToolUse", {"matcher": "Bash", "hooks": [cmd("commit-guard.sh")]})
 
 
@@ -283,7 +283,9 @@ def audit(data: dict, conductor_dir: str, shell: str, exact: bool = False) -> li
     """Return structural errors in the Conductor hook registrations.
 
     exact=False also accepts the registration shapes of earlier releases (see
-    LEGACY_SESSION_MATCHERS); exact=True demands the shape install() writes today.
+    LEGACY_SESSION_MATCHERS and RETIRED): an update run by an older installed updater checks
+    its untouched settings with this module and must not roll back. exact=True demands the
+    shape install() writes today.
     """
     def cmd(name: str) -> dict:
         return {
@@ -292,18 +294,18 @@ def audit(data: dict, conductor_dir: str, shell: str, exact: bool = False) -> li
             "timeout": 10,
         }
 
-    # (event, wanted entry, added after the earliest supported release)
+    # (event, wanted entry, may be absent when not exact)
     expected = [
         ("SessionStart", {"matcher": SESSION_MATCHER,
                           "hooks": [cmd("session-start.sh"), cmd("lessons-inject.sh")]}, False),
         ("SubagentStart", {"hooks": [cmd("subagent-start.sh")]}, False),
         ("UserPromptSubmit", {"hooks": [cmd("user-prompt.sh")]}, False),
-        ("PostToolUse", {"matcher": "Bash", "hooks": [cmd("test-run-journal.sh")]}, False),
-        ("PostToolUseFailure", {"matcher": "Bash", "hooks": [cmd("test-run-journal.sh")]}, False),
         ("PreToolUse", {"matcher": EDIT_MATCHER, "hooks": [cmd("pre-edit-snapshot.sh")]}, True),
-        ("PostToolUse", {"matcher": EDIT_MATCHER, "hooks": [cmd("post-edit-check.sh")]}, True),
         ("PreToolUse", {"matcher": "Bash", "hooks": [cmd("commit-guard.sh")]}, True),
     ]
+    if not exact:
+        expected += [(event, {"matcher": matcher, "hooks": [cmd(script)]}, True)
+                     for event, matcher, script in RETIRED]
 
     hooks = data.get("hooks")
     if not isinstance(hooks, dict):
@@ -441,8 +443,8 @@ def main() -> int:
     if args.cmd == "install-hooks":
         install(data, args.conductor_dir.rstrip("/"), args.shell)
         save(args.file, data)
-        print("hooks registered: SessionStart (core + lessons), SubagentStart, UserPromptSubmit, "
-              "PostToolUse + PostToolUseFailure (test-run journal)")
+        print("hooks registered: SessionStart (core + decisions + lessons), SubagentStart, "
+              "UserPromptSubmit, PreToolUse (edit snapshots, commit guard)")
         return 0
 
     if args.cmd == "strip-key":

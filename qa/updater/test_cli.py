@@ -116,6 +116,14 @@ class CliTests(unittest.TestCase):
             self.assertTrue('Answer in Azerbaijani' in text, relative)
             self.assertIn('Internal reasoning follows the reply language.', text)
         self.assertEqual((self.config / 'conductor/reply-language').read_text().strip(), 'English')
+        # The first installers saved the choice as typed.
+        (self.config / 'conductor/reply-language').write_text('Ru\n', encoding='utf-8')
+        other = self.home / 'other project'
+        other.mkdir()
+        self.run_command(['bash', ROOT / 'install-project.sh', '--repo', other])
+        text = (other / '.cursor/rules/conductor-core.mdc').read_text(encoding='utf-8')
+        self.assertIn('Answer in Russian', text)
+        self.assertNotIn('Answer in Ru.', text)
 
     def test_global_installer_delivers_command_from_any_directory_in_three_languages(self):
         for language in ('Russian', 'English', 'Azerbaijani'):

@@ -1,0 +1,4 @@
+# Owner decisions that a later one replaced. Kept for history; nobody has to follow them.
+2026-11-04 | Do not trim Conductor's rules or build new bench trap tasks; results would vary with the session's effort level | the owner asks to revisit
+2026-11-05 | Move rules out of the rarely loaded verification.md, methods.md and skeptic.md into the playbooks that load by task type (debugging, implementing, investigating) or the values file, one batch at a time, measuring each where a trap can separate before from after | the owner asks to revisit
+2026-11-11 | In a team plan the work map (.conductor/work-map.md) holds the plan only; the state of every step (started, handed in, accepted, returned) is computed from git by evidence/plan.py and never written by hand, and that program names every disagreement between the plan and the facts. Do not add hand-kept state columns back to the map | the owner asks to revisit, or computed state is found to misreport a real plan

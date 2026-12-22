@@ -18,14 +18,14 @@ Delegate large independent scopes to reduce main-session context, not to multipl
   worktrees (run probes.md#dirty-tree first) and names each agent's worktree path in slot 2.
 
 ## ASYNC (the controller does not idle)
-After dispatch, continue independent work: load scheduling.md (work map, WAIT LADDER).
+After dispatch, continue independent work: load scheduling.md (STEPS, WAIT LADDER).
 Reuse a long-lived agent for related subtasks when
 supported, preserving its context. Intervene on drift or missing context without waiting for
 the other agents.
 
 ## FLEET (size and shape — structure decides, never a favorite number)
-- Size = independent angles x verification votes. Research: one agent per angle, blind
-  to each other. Review: one per lens. Skeptic: exactly ONE per audited result (skeptic.md).
+- Size = independent angles. Research: one agent per angle, blind to each other. Review:
+  exactly ONE reviewer per finished piece (skeptic.md); more only at the owner's word.
 - Unknown-size discovery -> loop until dry: stop only when a FULL extra round finds
   nothing new — fixed counters undercount the tail.
 - Wide design choice -> judge panel: independent candidates from different angles,
@@ -39,17 +39,17 @@ A dispatch prompt contains EXACTLY these slots — never inherited history:
 1. task — one paragraph, written for a zero-context reader
 2. files — explicit paths the agent may read/touch
 3. contracts — signatures/types it must honor
-4. constraints — what it must not do
+4. constraints — what it must not do, and the owner's decisions that bind this work, verbatim
 5. output contract — report file path (OUTSIDE the repo tree, e.g. system temp — litter in
    the working tree trips the dirty-tree probe; a read-only agent cannot write one: its report
-   is the final message) + "final message <= 15 lines" + the coverage map (contract duty:
+   is the final message) + "final message <= 15 lines, findings excepted" + the coverage map (contract duty:
    each dispatch requirement -> where satisfied, or MISSING)
 6. Conductor preset — mandatory, verbatim shape, immediately followed by the full body of the
    relevant playbook:
 ```
 Conductor preset: <type>|<tier>, playbook content inline below — skip Step 0 load.
 End with exactly one status: DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT.
-Applicable evidence before any claim; report <= 15 lines to <report-file>; no nested subagents.
+Applicable evidence before any claim; report to <report-file>; no nested subagents.
 <full playbook body pasted here>
 ```
 The skeptic dispatch uses skeptic.md's verbatim prompt — it is the sanctioned instantiation of
@@ -75,10 +75,10 @@ products in rules or prompts — generations rotate)
   naming the boundary, never a "careful" shared edit; no project-wide reformatting commands.
 - Acceptance: BEFORE reading a report, diff the agent's changed files against its declared
   area — the difference must be empty. Any file outside it is a finding, including edits
-  beside a boundary refusal. Then the impact-selected checks, then the skeptic when required
-  by its invocation rules; no automatic full suite for independent, proven leaf edits.
-- Dispatch the longest task first. Acceptance follows scheduling.md HAND-IN AND ACCEPTANCE:
-  skeptics run in parallel on handed-in shas; only the controller's decisions stay serial.
+  beside a boundary refusal. Then the impact-selected checks, then the reviewer when skeptic.md
+  calls for one; no automatic full suite for independent, proven leaf edits.
+- Dispatch the longest task first. Acceptance follows scheduling.md SEVERAL WRITERS: reviewers run
+  in parallel on handed-in commits; only the controller's decisions stay serial.
 
 ## Routing (controller-side, per returned status)
 - DONE -> verify by artifact: inspect the diff / run the check yourself. The report is never
@@ -101,11 +101,10 @@ dispatch skeptic.md on the integrated result, and after the skeptic passes, the 
 checkpoint applies: get explicit user approval BEFORE merging/integrating. Rigor peaks here —
 at integration, not dispatch.
 
-What integration verification is FOR: work you did not watch being done. A fresh-context verifier
-catches what a report conceals. It is not a second opinion on an edit you made and already proved
-with applicable evidence — that agent re-derives what you hold evidence for, and costs a context to
-do it.
+What a reviewer is FOR: what you cannot see - work you did not watch being done, and the blind spots
+of your own large or dangerous work (skeptic.md). On small safe work it only re-derives the evidence
+you hold, and costs a context to do it.
 
 ## Degradation
 Agent tool unavailable or denied -> execute the same checklist inline (enumerate, then process
-angle by angle) and say so in the announcement.
+angle by angle) and say so in the report.

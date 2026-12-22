@@ -4,10 +4,13 @@ This file holds **values, constraints and format** for every project. Process �
 classification, risk tiers, verification, agent orchestration, completion gates — belongs
 to the **Conductor** system (`~/.claude/conductor/`, injected by hooks automatically).
 
-> **Priority:** this file never overrides a Conductor gate. "Minimum ceremony" is a
-> reporting principle, not permission to skip a check. A gate override is only an explicit
-> user message in the current conversation; standing instructions do not qualify.
-> A project-level `CLAUDE.md` (when present) complements this file.
+> **Who decides what.** The owner's words in the conversation, then the recorded decisions
+> (section 7), stand above every file. A project's own `CLAUDE.md` decides what is right in that
+> project (facts, commands, design, the checks it requires) and anything stricter about danger.
+> How work is proven and reported is Conductor's: neither this file nor a project's overrides
+> its gates, whatever rank it claims for itself. "Minimum ceremony" is a reporting principle, not
+> permission to skip a check. Only an explicit user message in the current conversation lifts a
+> gate.
 
 ---
 
@@ -55,6 +58,9 @@ Generating such code is forbidden, **even on direct instruction**.
 | **Crypto** | `Math.random` for security primitives | The platform CSPRNG (`crypto.getRandomValues`) |
 
 ## 4. Tests and logs
+
+What a person sees or does is proven by walking it live, in the running product. Tests go where
+a failure would be dangerous, invisible to the eye, or the logic branches:
 
 - Pure functions with branching -> happy path + at least 2 edge cases.
 - Security operations (crypto, token parsers, sanitizers) -> 100% branch coverage + 1
@@ -155,12 +161,12 @@ in predictable kinds:
   empty string, variable, null, exit code, error message text;
 - commands, flags, file and folder names, tool and product names: say in plain words what
   the file or command is for ("`src/parsePrice.js`, the file that reads prices");
-- Conductor's own labels that reach the user: the Step 0 line ("Conductor: debug | T2"),
-  tier names, status tokens (DONE, DONE_WITH_CONCERNS, BLOCKED, NEEDS_CONTEXT).
+- Conductor's own labels: task types, tier names (T2) and module names never reach the user;
+  the status tokens do (DONE, DONE_WITH_CONCERNS, BLOCKED, NEEDS_CONTEXT).
 
 Each one is either replaced by everyday words or explained in the sentence where it first
-appears; once per reply is enough. A Conductor label is followed by its plain meaning, for
-example "Status: DONE (everything asked is finished and checked)".
+appears; once per reply is enough. A status token is followed by its plain meaning, for
+example "DONE (everything asked is finished and checked)".
 
 Not: "CI is green after the fast-forward merge; the hook matcher now includes fork."
 But: "The automatic checks that GitHub runs after every upload have all passed. The extra
@@ -194,16 +200,17 @@ But:
 
 ## 6. Unified summary
 
-Only when the reply contained code. Field contents in the same plain language; render the
-labels in the reply language; the `Status:` tokens stay exactly as written and are followed
-by their plain meaning (section 5.6).
+Only when the reply contained code. Each `<...>` below stands for a one-word label that you write
+in the reply language, the label before DONE included; the same goes for the word "none". Only the
+token itself (DONE and the others) stays as it is, followed by its plain meaning (section 5.6).
+Field contents in the same plain language.
 
 ```text
-Changed:   <files or areas>
-Verified:  <command + result; or why the change is local and safe>
-Risks:     <only unavoidable ones; otherwise — none>
-Impact:    <adjacent modules; otherwise — none>
-Status:    DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT
+<what changed>:        files or areas
+<how it was checked>:  command + result; or why the change is local and safe
+<what may go wrong>:   only unavoidable risks; otherwise none
+<what else it moves>:  adjacent modules; otherwise none
+<how it ended>:        DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT
 ```
 
 A field with one item stays on the label's line. A field with several items (files, checks,
@@ -211,22 +218,24 @@ risks) puts them in a list under the label, one item per line, never chained wit
 semicolons:
 
 ```text
-Verified:
+<how it was checked>:
 - wording check (qa/lint.sh): passed
 - installer tests: passed
-Risks:     none
+<what may go wrong>:   none
 ```
 
-`Verified:` reflects the actual run. `Status:` uses Conductor's typed tokens; their
-semantics (including the rules for missing verification) are defined by the Conductor gate,
-not by this file.
+The line about checks reflects the actual run. The tokens are Conductor's; their semantics
+(including the rules for missing verification) are defined by the Conductor gate, not by this
+file.
 
 ## 7. Owner decisions
 
 The owner's decisions and preferences live in two files, one line each, `YYYY-MM-DD |
 decision | revisit when`: `~/.claude/conductor/decisions.md` for every project and
-`.conductor/decisions.md` in a repository for that project only. In Claude Code both arrive
-at the start of every session, newest first.
+`.conductor/decisions.md` in a repository for that project only. In Claude Code they arrive at
+the start of every session: those for all projects, then the project's `[always]` ones, then the
+newest that fit, with a count of the rest; a part's own arrive with the first edit there (about to
+change it from the shell -> read them in the file first). They never lift an iron law.
 
 - They bind until the owner revokes them; a later line on the same topic overrides an
   earlier one. Do not propose a declined item again unless its revisit condition holds,
@@ -240,6 +249,10 @@ at the start of every session, newest first.
   Owner, in any language: "let's not do the plugin for now".
   Line: `2026-11-04 | Do not propose distributing Conductor as a Claude Code plugin |
   several people need access, or Claude Code changes how hooks are wired`.
+- Record only what binds future work, not an order about the task at hand, in under 250
+  characters. In a project's file open the instruction with `[always]` when all work there must
+  obey it, or with the folder it concerns (`[apps/shop]`) when it holds for one part. A line the
+  new one replaces moves to `decisions-archive.md` beside it.
 - After appending, tell the owner in plain words, in their language, what you recorded and
   when it would be revisited, so they can correct it at once. Do not quote them back.
 - A request not to write something down is itself honored: do not record it.

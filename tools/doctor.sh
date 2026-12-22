@@ -186,17 +186,6 @@ if [ -d "$STORE" ]; then
     fi
 fi
 
-# --- 7. test-run journal ---------------------------------------------------------------
-JOURNAL="$CONDUCTOR_DIR/test-runs.log"
-if [ -f "$JOURNAL" ]; then
-    lines="$(wc -l < "$JOURNAL" | tr -d '[:space:]')"
-    pass "test-run journal: $lines line(s) (see tools/journal-report.sh)"
-else
-    # An empty journal is the normal state of a fresh install, not a defect: whether its hook
-    # can fire is decided by the registration audit in section 1, which FAILs on its own.
-    pass "test-run journal: no test runs recorded yet (normal after a fresh install; hook registration checked above)"
-fi
-
 echo
 if [ "$fails" -gt 0 ]; then
     printf 'doctor: %s FAIL, %s WARN - the discipline layer is NOT fully active.\n' "$fails" "$warns"

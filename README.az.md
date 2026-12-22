@@ -9,7 +9,7 @@
 Conductor proqram yazan süni intellekt köməkçiləri üçün qaydalar toplusudur: Claude Code,
 Cursor, Antigravity və Codex. Qaydalar köməkçidən diqqətli mühəndis kimi işləməyi istəyir:
 
-- əvvəlcə tapşırığın nə olduğunu və nə qədər riskli olduğunu anlamaq;
+- əvvəlcə nə istədiyinizi anlamaq və işə başlamazdan əvvəl bunu sizə bir-iki cümlə ilə demək;
 - səhvin əlamətini gizlətmək yox, əsl səbəbini tapmaq;
 - nəticə yoxlanmamış «hazırdır» deməmək və nə ilə yoxlandığını göstərmək;
 - hər şeyi sadə sözlərlə, izahsız terminlər olmadan izah etmək;
@@ -43,7 +43,7 @@ Standart quraşdırma layihələri deyil, yalnız istifadəçi profilinizi dəyi
 |---|---|---|
 | Dəyərlər faylı | `~/.claude/CLAUDE.md` | keyfiyyət və sadə dil üçün ümumi qaydalar |
 | Qaydalar və köməkçi proqramlar | `~/.claude/conductor/` | əsas qaydalar, dərs yaddaşı, dil seçimi |
-| Claude Code ilə əlaqə | `~/.claude/settings.json` | qaydaları söhbətə ötürən beş kiçik proqram |
+| Claude Code ilə əlaqə | `~/.claude/settings.json` | altı kiçik proqram: qaydaları söhbətə ötürür, düzəlişdən əvvəl faylın nüsxəsini saxlayır, kommitdən əvvəl əmri yoxlayır |
 | Codex və Antigravity üçün qaydalar | `~/.codex/AGENTS.md`, `~/.gemini/AGENTS.md` | həmin köməkçilər üçün eyni qaydalar |
 | `conductor` əmri | `~/.local/bin/` | quraşdırma, yoxlama, yeniləmə və silmə |
 | Ehtiyat nüsxələr | `~/.local/state/conductor/` | nasazlıqdan sonra əvvəlki vəziyyətə qayıtmaq |
@@ -69,8 +69,8 @@ Qaydalar köməkçinin oxuduğu mətndir, oxunan mətn isə planınızın limitl
 
 | Nə vaxt | Nə qədər mətn |
 |---|---|
-| Söhbətin əvvəli | təxminən 10 KB qayda və 3 KB-a qədər dərs yaddaşı göstəricisi |
-| Hər mesajınız | təxminən 0,4 KB xatırlatma |
+| Söhbətin əvvəli | təxminən 10 KB qayda və 9 KB-a qədər yazılmış qərarlarınız və dərs yaddaşı göstəricisi |
+| Hər mesajınız | təxminən 0,8 KB xatırlatma |
 | Əsas köməkçinin işə saldığı hər köməkçi | təxminən 3 KB |
 
 2026-cı ilin avqustunda qısa tapşırıqda ölçmə köməkçinin təxminən iki əlavə addımı və
@@ -97,11 +97,63 @@ silinməsi bu faylı qəsdən saxlayır. Ölçmənin ilkin şərtləri:
 
 Hər şeyin quraşdırıldığını və işlədiyini `conductor doctor` əmri yoxlayır.
 
+## Layihənin öz qaydaları olanda
+
+Layihənin çox vaxt öz `CLAUDE.md` faylı olur. O, Conductor ilə mübahisə etməsin deyə bütün
+layihələr üçün sıra eynidir və köməkçi onu söhbətin əvvəlindən bilir:
+
+- **hər şeydən üstün** — söhbətdəki sözləriniz, sonra yazılmış qərarlarınız;
+- **layihədə nəyin doğru olduğunu layihə müəyyən edir**: faktlar, əmrlər, quruluş, məcburi
+  yoxlamalar — və təhlükə ilə bağlı hər daha sərt tələb (canlı sistemlər, məlumatlar, pul,
+  sirlər, insanlar);
+- **işin necə sübut olunduğunu və bildirildiyini Conductor müəyyən edir**: neçə dəfə yoxlamaq,
+  müstəqil yoxlayıcını nə vaxt çağırmaq, sizə hansı dildə və necə yazmaq.
+
+Layihənin tələb etdiyi yoxlamanı köməkçi nə buraxır, nə də təkrarlayır: o, bitmiş iş üçün bir
+dəfə aparılır. İki qayda toqquşanda köməkçi bunu bir sətirlə deyir və işə davam edir.
+
+Bəzən layihənin qaydaları həddən artıq böyüyür: hər söhbət onlardan 40 000-dən çox işarə oxuyur
+və ya 20-dən çox qərar söhbətin əvvəlinə sığmır. Onda Conductor həmin layihənin içindəki
+söhbətdən xahiş edir ki, tapşırığınızdan sonra sizə bir dəfə qaydaları səliqəyə salmağı təklif
+etsin. Sizin «hə» cavabınız olmadan heç nə dəyişmir, «yox» isə qərarınız kimi yazılır. Bu
+xahiş bir layihə üçün həftədə ən çoxu bir dəfə gəlir.
+
+### Qərarlarınız
+
+Gələcək üçün verdiyiniz hər qərarı köməkçi bir sətirlə yazır: bütün layihələr üçün ümumi olanı
+`~/.claude/conductor/decisions.md` faylına, bir layihənin qərarlarını onun içindəki
+`.conductor/decisions.md` faylına. Claude Code-da onlar hər söhbətin əvvəlində gəlir: əvvəlcə
+ümumi olanlar, sonra layihənin `[always]` («buradakı hər işə lazımdır») işarəli qərarları, sonra
+ən yeniləri — nə qədər sığırsa; neçəsinin sığmadığı da orada deyilir. Layihənin bir hissəsinə
+aid qərar həmin hissənin qovluğu ilə başlayır, məsələn `[apps/shop]` (`.conductor` olan qovluqdan
+yol), və həmin qovluqdakı ilk düzəlişlə gəlir. Köməkçinin terminal əmri ilə dəyişdiyi fayl belə
+qərarı gətirmir: onda o, əvvəlcə qərarlar faylını özü oxuyur. Yenisi ilə əvəz olunan qərar
+yanındakı `decisions-archive.md` faylına köçürülür.
+
+Kim hansı qərarları alır:
+
+- **layihə git-də saxlanılır** — alt qovluqda açılan söhbət bütün layihənin qərarlarını alır,
+  submodulda açılan isə üstəgəl onu əhatə edən layihənin qərarlarını;
+- **ayrıca iş nüsxəsi** (git worktree) həm öz qərarlar faylını, həm də əsas qovluğun faylını alır:
+  orada sonra verilən qərar burada da məcburidir. Əsas qovluq yoxdursa (`bare` depo), hər nüsxənin
+  yalnız öz qərarları var;
+- **layihənin bir hissəsinin öz qərarlar faylı var** (alt qovluq və ya layihənin içindəki git
+  deposu) — o, həmin yerdəki ilk düzəlişlə gəlir. İçəridəki deponun qərarları yalnız oradakı işə
+  aiddir: onları başqa adam yaza bilərdi;
+- **ikinci köməkçi**, işin bir hissəsi tapşırılan, ilk düzəlişi ilə `[always]`, öz hissəsinin
+  qərarlarını və əsas söhbətin görmədiyi faylı alır;
+- **başqa layihə**, yolüstü düzəldilən — köməkçiyə onun qərarlarının harada olduğu deyilir və o,
+  onları özü oxuyur.
+
+Conductor layihədən yuxarıda qərar axtarmır. Açılan qovluğun üstündə başqa adamın yaratdığı git
+deposu layihə sayılmır; Windows-da proqram qovluğun sahibini görmür.
+
 ## Tələblər
 
-- `bash`, `git`, Python 3.10+ (quraşdırıcılara — onlar başqa alətlərə məxsus JSON
-  konfiqlərini redaktə edir — və icra zamanı test icraları jurnalına lazımdır: python
-  olmadan jurnal səssizcə heç nə yazmır, qalan hook-lar işləyir)
+- `bash`, `git`, Python 3.10+. O, quraşdırıcılara (başqa alətlərə məxsus ayar fayllarını
+  redaktə edirlər) və iş zamanı düzəlişdən əvvəl faylın nüsxəsinə və aşağıda «Conductor özü nə
+  edir» bölməsində sadalanan hər şeyə lazımdır. Python olmadan bunlar səssizcə işləmir; qaydalar
+  yenə də gəlir, qərarlarınızdan isə yalnız ən yeniləri, nə qədər sığırsa, `[always]` olsa belə
 - Windows: Git Bash daxil olan Git for Windows; adi PowerShell-dən başlatmaq olar.
   Windows və Linux CI-də yoxlanılır; macOS ayrıca yoxlanılmayıb
 - [Claude Code](https://claude.com/claude-code) — quraşdırılıb və daxil olunub
@@ -196,28 +248,23 @@ Söndürmək üçün bulud mühitinin dəyişənlərində `CONDUCTOR_AUTO_UPDATE
 skriptiniz `--ref` ilə versiyanı sabitləyirsə, onu söndürün: əks halda avtomatik yeniləmə
 sessiyanı `main` versiyasına keçirir.
 
-Bir neçə agent eyni plan üzrə işləyəndə layihədə iş xəritəsi olur:
-`.conductor/work-map.md` (onu agent özü yaradır və qaydalarına görə git-dən kənarda saxlayır).
-Xəritədə yalnız plan yazılır; kimin nəyi başladığını, təhvil verdiyini və nəyin qəbul
-edildiyini `evidence/plan.py` proqramı git-dən oxuyur və planla faktlar arasında git-də
-görünən uyğunsuzluqları adlandırır. Sessiya belə xəritəsi olan layihənin kök qovluğunda (və
-ya onun bağlı iş nüsxəsində) açıldıqda hər mesajınıza bu vəziyyəti göstərən bir sətir əlavə
-olunur. Proqram işə düşməsə və ya vaxt həddini keçsə, sətir olmur; xəritə oxunmursa, onun
-yerinə xəbərdarlıq sətri gəlir. Sətri söndürmək üçün `CONDUCTOR_PLAN_STATUS=0` dəyişənini
-təyin edin.
+### Conductor özü nə edir və bunu necə söndürmək olar
 
-Üç avtomatik yoxlamanın vaxt həddi var və hədd keçildikdə işi ləngitməmək üçün səssizcə
-buraxılır. Yavaş kompüterdə və ya çox böyük layihədə həddi mühit dəyişəni ilə artırmaq olar
-(saniyələrin tam sayı). İlk ikisi üçün hədd GNU `timeout` proqramı olan yerdə işləyir (Linux
-və Windows üçün Git onu gətirir); o olmadıqda, məsələn adi macOS-da, onlar hədsiz işləyir:
+| Nə | Nə vaxt | Dəyişən |
+|---|---|---|
+| Söhbətin əvvəlində olmayan qərarlarınızı göstərir | layihənin həmin hissəsindəki ilk düzəlişdə, terminaldan yox | `CONDUCTOR_PART_DECISIONS=0` |
+| Həddən artıq böyümüş layihə qaydalarını səliqəyə salmağı təklif etməyi xahiş edir | söhbətin əvvəlində, həftədə ən çoxu bir dəfə | `CONDUCTOR_RULES_NOTICE=0` |
+| Uğursuz yoxlamanın dayandırmayacağı kommiti rədd edir | `git commit` və ya `git push` olan əmrdən əvvəl | `CONDUCTOR_COMMIT_GUARD=0` |
+| Müəllifi və ya həmmüəllifi süni intellekt olan kommiti rədd edir | həmin yerdə | `CONDUCTOR_COMMIT_IDENTITY=0` |
+| Müstəqil yoxlayıcını xatırladır | əsas budağa böyük göndərişdə | `CONDUCTOR_REVIEW_REMINDER=0` |
+| Bulud sessiyasında Conductor-u yeniləyir | yeni sessiya başlayanda | `CONDUCTOR_AUTO_UPDATE=0` |
 
-| Nə məhdudlaşdırılır | Dəyişən | Standart | İcazə verilən |
-|---|---|---|---|
-| Plan vəziyyəti sətri | `CONDUCTOR_PLAN_STATUS_SECONDS` | 3 | 1–10 |
-| Mesaj üçün dərslərin seçilməsi | `CONDUCTOR_RECALL_SECONDS` | 3 | 1–10 |
-| Düzəlişdən sonra shell və JavaScript fayllarının sintaksis yoxlaması | `CONDUCTOR_SYNTAX_CHECK_SECONDS` | 5 | 1–60 |
-
-Yararsız dəyər standart hədd deməkdir.
+`CONDUCTOR_COMMIT_GUARD=0` ondan sonrakı iki sətri də söndürür. Mühit dəyişənləri
+`~/.claude/settings.json` faylının `env` bölməsində və ya sistemin özündə təyin olunur. Bundan
+əlavə, söhbətdə faylın ilk düzəlişindən əvvəl onun əvvəlki məzmunu saxlanılır
+(`~/.claude/conductor/` içində `snapshots` qovluğu, 2 MB-a qədər fayllar, iki həftə, ən çoxu son
+40 söhbət):
+köməkçi oradan yalnız öz dəyişikliklərini geri qaytarır.
 
 **Kommit qoruması.** Terminalda `git commit` və ya `git push` olan hər əmrdən əvvəl
 Conductor əmr sətrini oxuyur və kommitdən əvvəlki addım onu dayandırmadan uğursuz ola
@@ -226,7 +273,8 @@ salır), `yoxlama | tail -3 && git commit` (`&&` yoxlamanın deyil, `tail`-in n�
 görür), `yoxlama || true; git commit`. İmtinada addım və səbəb göstərilir; düzəliş həmişə
 eynidir - addımı ayrıca əmr kimi işə salıb nəticəsinə baxmaq və ya hər şeyi konveyersiz
 `&&` ilə birləşdirmək. Qoruma heç nə işə salmır və layihəni tanımır; oxuya bilmədiyi əmri
-(`if`, dövr, iç-içə qabıq) buraxır. Söndürmək üçün `CONDUCTOR_COMMIT_GUARD=0` təyin edin.
+(`if`, dövr, iç-içə qabıq) buraxır. O, Bash alətini izləyir: köməkçinin PowerShell aləti ilə
+etdiyi kommiti görmür. Söndürmək üçün `CONDUCTOR_COMMIT_GUARD=0` təyin edin.
 
 Eyni qoruma süni intellektin kommitin müəllifi və ya həmmüəllifi olmasına imkan vermir
 (GitHub belə kommitdə süni intellekti layihənin ikinci iştirakçısı kimi göstərir). Müəllif
@@ -239,6 +287,18 @@ qiymətləndirilmir. Yalnız bu hissəni söndürmək üçün `CONDUCTOR_COMMIT_
 edin. Claude Code-un belə sətirləri ümumiyyətlə əlavə etməməsi üçün onun ayarlarında
 `"attribution": false` qoyun; şəxsi ayarlar bulud sessiyalarına çatmır - orada depoda
 `.claude/settings.json` faylı lazımdır.
+
+**Müstəqil yoxlayıcı haqqında xatırlatma.** Böyük işə «hazırdır» deməzdən əvvəl ona bir müstəqil
+yoxlayıcı baxır: işin necə görüldüyünü görməmiş və tapşırığınızı sözbəsöz alan başqa köməkçi.
+Əsas budağa 300 və daha çox dəyişdirilmiş kod sətri gedirsə, söhbətdə isə belə yoxlama
+olmayıbsa və ya sətirlərin çoxu ondan sonra yazılıbsa, köməkçi göndərişin nəticəsinin yanında
+bir sətir görür: yoxlamanı indi başlatmaq və göndərişin ondan əvvəl olduğunu sizə demək. Heç nə
+qadağan edilmir. Testlər, asılılıq faylları və yığılmış fayllar sayılmır. Yoxlama köməkçiyə
+verilən tapşırığın adına, həmin tapşırıqdakı `Conductor preset: review` sətrinə, bir neçə köməkçi
+üçün ssenarinin adına və ya əvvəlinə və işə salınan yoxlama əmrinə görə tanınır; tapşırığın qalan
+mətni sayılmır. Xatırlatma PowerShell vasitəsilə göndərişi, başqa budağa göndərişi və qeyri-adi
+yazılmış göndərişi (məsələn, dəyişən vasitəsilə) görmür; terminal əmrləri ilə edilən düzəlişləri
+yoxlamadan sonra yazılmış saymır.
 
 ### İstənilən qovluqdan quraşdırma, yeniləmə və silinmə
 
@@ -296,7 +356,8 @@ və ya tanınan köhnə qaydalardan götürülür. Seçimlər ziddiyyətlidirsə
 
 Keçid məcburi əvəzləmə deyil: dəyişdirilmiş proqram faylları və ya digər agentlərin
 köhnə Conductor faylı kimi təsdiqlənməyən qaydaları olduqda əvəzləmə
-`unmanaged file would be overwritten` xətası ilə dayanır. Onları əl ilə müqayisə üçün
+`unmanaged file would be overwritten` xətası ilə dayanır və faylın yolunu göstərir. Quraşdırıcını
+`--replace-modified` ilə işə salsanız, o, nüsxə saxlayıb faylı əvəz edəcək. Onları əl ilə müqayisə üçün
 saxlayın; qorumanı keçmək üçün yaddaşı və qeydiyyatı silməyin. Zədələnmiş qeydiyyat köhnə
 quraşdırma hesab edilmir. Keçiddən sonra adi `conductor update` və `conductor uninstall`
 işlədin; geri qaytarma göstərilən nüsxə yolu ilə əvvəlki faylları bərpa edir.
@@ -502,8 +563,12 @@ hər ikisi lokaldır:
 
 | Nə | Necə |
 |---|---|
-| Claude Code-da bir layihənin dili | layihə kökündəki `CLAUDE.md`-i redaktə edin — dil sətri oradadır və dərhal oxunur |
+| Claude Code-da bir layihənin dili | layihənin dil haqqında qərarını onun `.conductor/decisions.md` faylına yazın (nümunə aşağıda); növbəti söhbətdən qüvvəyə minir |
 | Bir layihənin adapterlərinin dili | `bash install-project.sh --repo <yol> --language <ad>` — yalnız bu layihəni dəyişir, maşın seçiminə toxunmur |
+
+```text
+2026-12-22 | [always] Reply in English in this project | the owner asks
+```
 
 ## Başqa kompüterə köçürmə
 
@@ -548,8 +613,17 @@ conductor uninstall
 conductor uninstall --remove-lessons
 ```
 
-Mənbədən `bash uninstall.sh` eyni mexanizmi istifadə edir.
-Dərslər standart olaraq əvvəlki yerində qalır; `--keep-lessons` bu rejimlə uyğundur.
+Mənbədən `bash uninstall.sh` eyni mexanizmi istifadə edir. Adi PowerShell-dən məhz
+`conductor uninstall` işə salın: orada `bash` sözü Windows-un içindəki Linux-u (WSL) aça bilər,
+onun isə öz ev qovluğu var. Conductor orada quraşdırılmayıbsa, silinəcək heç nə yoxdur: mesaj
+axtarılan qovluğu və Windows üçün əmri göstərir.
+Dərslər standart olaraq əvvəlki yerində qalır; `--keep-lessons` bu rejimlə uyğundur. Conductor-un
+özü artıq yoxdursa, dərsləri mənbədən `bash uninstall.sh --remove-lessons` silir (Git Bash-də).
+Conductor qovluğu əl ilə silinibsə, `conductor` əmri artıq işə düşmür; `bash uninstall.sh` işlədin
+(Windows-da Git Bash-də): o, ayarlarda qalan qoşulmaları çıxarır, əmri, Codex və Antigravity
+qaydalarını isə yalnız bu versiyanın quraşdırdığı ilə tam eynidirsə silir; qalanlarının yolunu
+göstərir və saxlayır.
+Yazılmış qərarlar (`decisions.md`) heç vaxt silinmir.
 Şəxsi `CLAUDE.md`, yoxlama nəticələri, RTK, Graphify, Superpowers və layihə qaydaları qalır.
 Dəyişmiş idarə olunan fayl və ya manifesti olmayan naməlum quraşdırma silinmədən imtinaya
 səbəb olur. Nüsxələr `~/.local/state/conductor/updates/` daxilindədir.
@@ -579,13 +653,12 @@ adapters/         core-body.md — qaydaların ümumi mətni; Cursor/Antigravity
                   ondan yığılır, əl ilə redaktə edilmir
 deploy/           qlobal CLAUDE.md
 tools/            digest yığımı, JSON konfiqlərin redaktəsi, dərslərin miqrasiyası,
-                  doctor.sh — quraşdırmanın sağlamlıq yoxlaması, journal-report.sh —
-                  test icraları jurnalının oxunması, köhnə versiyaların
+                  doctor.sh — quraşdırmanın sağlamlıq yoxlaması, köhnə versiyaların
                   git-hook-larının təmizlənməsi
-qa/               lint.sh — büdcə, naqillənmə və ifadə linteri; lint-selftest.sh —
-                  lintin neqativ özünütesti; settings-json-test.py — konfiq
-                  redaktəsinin testləri; reports/ — nəzarət qrupunun ölçmələri və
-                  onunla müqayisə
+qa/               all.py — GitHub-ın bütün yoxlamaları eyni anda, bir əmrlə; lint.sh —
+                  büdcə, naqillənmə və ifadə linteri; lint-selftest.sh — lintin neqativ
+                  özünütesti; settings-json-test.py — konfiq redaktəsinin testləri;
+                  reports/ — nəzarət qrupunun ölçmələri və onunla müqayisə
 docs/             deploy jurnalı ilə spesifikasiya, daşınabilirlik planı
 install*.sh       quraşdırıcılar, uninstall.sh — silinmə
 ```
@@ -594,4 +667,5 @@ Quraşdırılan hissənin dəyişiklikləri yalnız onun mənbələrində edilir
 `adapters/core-body.md` və digest başlıqları `adapters/*/header.*`, `deploy/global-CLAUDE.md`,
 quraşdırılan alətlər `tools/settings-json.py` və `tools/migrate-lessons.sh`; sonra
 `bash tools/build-digests.sh`, `bash qa/lint.sh` və quraşdırıcı: repozitori — həqiqət
-mənbəyidir, canlı nüsxələr həmişə ondan yığılır.
+mənbəyidir, canlı nüsxələr həmişə ondan yığılır. Göndərməzdən əvvəl — `python qa/all.py`:
+GitHub-ın işlədəcəyi həmin yoxlamalar, amma növbə ilə yox, eyni anda.

@@ -1,20 +1,19 @@
 #!/usr/bin/env python3
-"""Automatic edit rituals, run by Conductor's hooks around every file edit.
+"""What Conductor does before a file edit (PreToolUse on Edit/Write/MultiEdit/NotebookEdit).
 
-snapshot (PreToolUse on Edit/Write/MultiEdit/NotebookEdit): before the FIRST edit of a file
-in a session, keep its exact bytes, or record that it did not exist yet. This is the
-pre-task snapshot SAFE UNDO asks for, taken by the machine instead of by the agent's memory.
+Snapshot: before the FIRST edit of a file in a session, keep its exact bytes, or record that
+it did not exist yet. This is the pre-task snapshot SAFE UNDO asks for, taken by the machine
+instead of by the agent's memory.
 Store: $CONDUCTOR_HOME/snapshots/<session>/index.tsv with one line per file:
     <state>\t<sha256 or ->\t<absolute path>      state = ORIG | ABSENT | TOOBIG
 and ORIG copies at <sha256 of the path>.orig. Sessions older than 14 days, or beyond the 40
 newest, are removed when a new session starts recording.
 
-check (PostToolUse, same tools): a syntax check of the edited file by its extension
-(Python, JSON, shell, JavaScript, TOML). A broken file is reported to the agent at once,
-instead of surfacing later as a confusing test failure. Shell and JavaScript are checked by
-an outside program with a time limit: 5 s, or CONDUCTOR_SYNTAX_CHECK_SECONDS (1-60).
+Decisions: with the first edit in a part of the project, the owner's decisions recorded for that
+part, and those the start of the conversation did not show (memory/decisions.py has the rule).
+Off: CONDUCTOR_PART_DECISIONS=0.
 
-Both fail open: any problem in this helper prints nothing and exits 0, so an edit is never
+Fails open: any problem in this helper prints nothing and exits 0, so an edit is never
 blocked by Conductor's own machinery.
 """
 import sys
@@ -27,7 +26,6 @@ import os
 from pathlib import Path
 import re
 import shutil
-import subprocess
 import tempfile
 import time
 
@@ -108,83 +106,39 @@ def snapshot(payload):
         handle.write(f"{state}\t{digest}\t{text}\n")
 
 
-def check_seconds():
-    """How long an outside checker (bash -n, node --check) may run: 5 s, or the whole number
-    of seconds from 1 to 60 in CONDUCTOR_SYNTAX_CHECK_SECONDS. Past it the check stays silent
-    (fail open). A first start of node on a busy Windows machine was seen to take longer
-    than 5 s - a slow machine raises the limit instead of losing the check."""
-    raw = os.environ.get("CONDUCTOR_SYNTAX_CHECK_SECONDS", "")
-    return int(raw) if raw.isascii() and raw.isdigit() and 1 <= int(raw) <= 60 else 5
-
-
-def syntax_error(path):
-    """A one-line description of a syntax error in `path`, or None when it parses or is unchecked."""
-    if not path.is_file() or path.is_symlink() or path.stat().st_size > MAX_BYTES:
-        return None
-    suffix = path.suffix.lower()
-    if suffix == ".py":
-        try:
-            compile(path.read_bytes(), str(path), "exec", dont_inherit=True)
-        except SyntaxError as error:
-            return f"line {error.lineno}: {error.msg}"
-        except ValueError as error:  # e.g. null bytes in source
-            return str(error)
-        return None
-    if suffix == ".json":
-        try:
-            json.loads(path.read_text(encoding="utf-8-sig"))
-        except (ValueError, UnicodeDecodeError) as error:
-            return str(error)
-        return None
-    if suffix == ".toml":
-        try:
-            import tomllib
-        except ImportError:
-            return None
-        try:
-            tomllib.loads(path.read_text(encoding="utf-8"))
-        except (ValueError, UnicodeDecodeError) as error:
-            return str(error)
-        return None
-    if suffix in (".sh", ".bash"):
-        tool = shutil.which("bash")
-        argv = [tool, "-n", str(path)] if tool else None
-    elif suffix in (".js", ".cjs", ".mjs"):
-        tool = shutil.which("node")
-        argv = [tool, "--check", str(path)] if tool else None
-    else:
-        return None
-    if argv is None:
-        return None
-    try:
-        result = subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True, timeout=check_seconds())
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    if result.returncode == 0:
-        return None
-    lines = result.stderr.decode("utf-8", errors="replace").strip().splitlines()
-    return " | ".join(line.strip() for line in lines[:4])[:400] or f"exit {result.returncode}"
-
-
-def check(payload):
+def part_decisions(payload):
+    """Hand over the owner's decisions that this edit is the first to need, once per conversation
+    and once per helper."""
     path = target(payload)
-    if path is None:
+    session = payload.get("session_id") if isinstance(payload, dict) else None
+    if (path is None or not isinstance(session, str) or not SESSION_ID.fullmatch(session)
+            or os.environ.get("CONDUCTOR_PART_DECISIONS") == "0"):
         return
-    problem = syntax_error(path)
-    if problem:
-        print(json.dumps({"decision": "block",
-                          "reason": f"Conductor syntax check: {path} no longer parses ({problem}). "
-                                    "Fix it before running or building anything."}))
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "memory"))
+    import decisions
+    agent = payload.get("agent_id")
+    agent = agent if isinstance(agent, str) and SESSION_ID.fullmatch(agent) else "-"
+    record = conductor_home() / "snapshots" / session / "parts.tsv"
+    rows = record.read_text(encoding="utf-8").splitlines() if record.exists() else []
+    seen = {row.partition("\t")[2] for row in rows if row.partition("\t")[0] == agent}
+    # The folder the conversation was opened in; the payload's own one follows every `cd`.
+    opened = os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd")
+    opened = Path(os.path.abspath(opened)) if isinstance(opened, str) and opened else None
+    fresh, text = decisions.for_edit(path, opened, agent != "-", seen)
+    if fresh:
+        record.parent.mkdir(parents=True, exist_ok=True)
+        with record.open("a", encoding="utf-8", newline="\n") as handle:
+            handle.write("".join(f"{agent}\t{key}\n" for key in sorted(fresh)))
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": text}}))
 
 
 def main():
     try:
-        mode = sys.argv[1] if len(sys.argv) > 1 else ""
-        payload = json.loads(sys.stdin.read() or "{}")
-        if mode == "snapshot":
+        payload = json.loads(sys.stdin.buffer.read() or b"{}")  # bytes: UTF-8 whatever the system code page
+        try:
             snapshot(payload)
-        elif mode == "check":
-            check(payload)
+        finally:
+            part_decisions(payload)
     except Exception:  # noqa: BLE001 - an edit is never blocked by this helper
         pass
     return 0

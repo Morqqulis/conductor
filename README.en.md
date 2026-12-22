@@ -9,7 +9,7 @@
 Conductor is a set of rules for AI assistants that write software: Claude Code, Cursor,
 Antigravity and Codex. The rules ask the assistant to work like a careful engineer:
 
-- first understand what the task is and how risky it is;
+- first understand what you are asking for, and tell you so in a sentence or two before starting;
 - find the real cause of a bug instead of hiding its symptom;
 - never say "done" before the result is checked, and show how it was checked;
 - explain everything in plain words, without unexplained terms;
@@ -43,7 +43,7 @@ A default install changes only your user profile, never your projects:
 |---|---|---|
 | Values file | `~/.claude/CLAUDE.md` | shared rules for quality and plain language |
 | Rules and helper programs | `~/.claude/conductor/` | the main rules, lesson memory, language choice |
-| Claude Code connection | `~/.claude/settings.json` | five small programs that feed the rules into the conversation |
+| Claude Code connection | `~/.claude/settings.json` | six small programs: they feed the rules into the conversation, keep a copy of a file before it is edited, and check a command before a commit |
 | Rules for Codex and Antigravity | `~/.codex/AGENTS.md`, `~/.gemini/AGENTS.md` | the same rules for those assistants |
 | The `conductor` command | `~/.local/bin/` | install, check, update and remove |
 | Backups | `~/.local/state/conductor/` | return to the previous state after a failure |
@@ -69,8 +69,8 @@ The rules are text the assistant reads, and reading text uses your plan's limits
 
 | When | How much text |
 |---|---|
-| Start of a conversation | about 10 KB of rules and up to 3 KB of lesson-memory pointers |
-| Each of your messages | about 0.4 KB of reminder |
+| Start of a conversation | about 10 KB of rules and up to 9 KB of your recorded decisions and lesson-memory pointers |
+| Each of your messages | about 0.8 KB of reminder |
 | Each helper assistant the main one starts | about 3 KB |
 
 Measured in August 2026 on a short task, this came to about two extra assistant steps and
@@ -97,11 +97,62 @@ report it. That is why removing Conductor deliberately keeps this file. Measurem
 
 `conductor doctor` checks that everything is installed and working.
 
+## When a project has rules of its own
+
+A project often has its own `CLAUDE.md`. So that it and Conductor do not argue, there is one
+order for every project, and the assistant knows it from the start of the conversation:
+
+- **above everything**: your words in the conversation, then your recorded decisions;
+- **the project decides what is right in it**: facts, commands, design, the checks it requires,
+  and anything stricter about danger (live systems, data, money, secrets, people);
+- **Conductor decides how work is proven and reported**: how often to check, when to call an
+  independent reviewer, in what language and how to write to you.
+
+A check the project requires is neither skipped nor repeated: it runs once per finished piece
+of work. When two rules clash, the assistant says so in one line and goes on working.
+
+Sometimes a project's rules outgrow their use: every conversation reads more than 40,000
+characters of them, or more than 20 decisions do not fit into its start. Conductor then asks
+the conversation inside that project to offer you a clean-up, once, after your task. Nothing
+changes without your yes, and a no is recorded as your decision. The request comes at most
+once a week per project.
+
+### Your decisions
+
+What you decide for the future the assistant records, one line each: for all projects in
+`~/.claude/conductor/decisions.md`, for one project in `.conductor/decisions.md` inside it. In
+Claude Code they arrive at the start of every conversation: first those for all projects, then
+the project's lines marked `[always]` ("any work here needs this"), then the newest, as many as
+fit; how many did not fit is said there too. A decision about one part of a project opens with
+its folder, as in `[apps/shop]` (the path from the folder that holds `.conductor`), and arrives
+with the first edit in that folder. A file the assistant changes with a terminal command does not
+bring it: then the assistant reads the decisions file itself first. A decision that a new one
+replaced moves to `decisions-archive.md` beside it.
+
+Who gets which decisions:
+
+- **the project is kept in git** - a conversation opened in a subfolder gets the decisions of the
+  whole project; one opened in a submodule gets those of the project around it as well;
+- **a separate working copy** (git worktree) gets both its own decisions file and the one in the
+  main folder: what was decided there later binds here too. Without a main folder (a `bare`
+  repository) every copy has only its own decisions;
+- **a part of the project has a decisions file of its own** (a subfolder, or a git repository inside
+  the project) - it arrives with the first edit inside. What such an inner repository keeps holds
+  for the work in it only: somebody else may have written it;
+- **a second assistant** that was given a part of the work gets, with its first edit, `[always]`,
+  the decisions of its part and any file that the main conversation has not seen;
+- **another project** edited in passing - the assistant is told where its decisions are and reads
+  them itself.
+
+Conductor looks for no decisions above the project. A git repository that somebody else made above
+the opened folder is not taken for the project; on Windows the program cannot see who made it.
+
 ## Requirements
 
-- `bash`, `git`, Python 3.10+ (needed by the installers — they edit JSON configs that
-  belong to other tools — and by the test-run journal at runtime: without python the
-  journal silently records nothing, while the other hooks keep working)
+- `bash`, `git`, Python 3.10+. The installers need it (they edit settings files that belong to
+  other tools), and so do, at work, the copy of a file before an edit and everything listed below
+  under "What Conductor does on its own". Without Python those silently do nothing; the rules
+  arrive all the same, and of your decisions only the newest that fit, `[always]` or not
 - Windows: Git for Windows with Git Bash; launch from ordinary PowerShell.
   Windows and Linux are checked in CI; macOS has not been separately verified
 - [Claude Code](https://claude.com/claude-code) — installed and logged in
@@ -194,29 +245,22 @@ or the installer yourself. To turn it off, set `CONDUCTOR_AUTO_UPDATE=0` in the 
 environment's variables. Turn it off if your setup script pins a version with `--ref`:
 otherwise the auto-update moves the session to `main`.
 
-When several agents work on one plan, the project holds a work map,
-`.conductor/work-map.md` (the agent creates it and, by its rules, keeps it out of git). The
-map records the plan only; who started, handed in and got accepted is read from git by
-`evidence/plan.py`, which names the disagreements between the plan and the facts that git
-shows. When a session is open in the root folder of a project with such a map (or in a
-linked working copy of it), one line with that state is added to each of your messages. If
-the program did not start or ran past its time limit, there is no line; if the map cannot
-be read, a warning line takes its place. To turn the line off, set
-`CONDUCTOR_PLAN_STATUS=0`.
+### What Conductor does on its own, and how to turn it off
 
-Three automatic checks are limited in time and are silently skipped past the limit, so that
-they never hold the work up. On a slow computer or in a very large project the limit can be
-raised with an environment variable (a whole number of seconds). For the first two the
-limit applies where a GNU `timeout` program exists (Linux and Git for Windows ship it);
-without one, as on a stock macOS, they run with no limit:
+| What | When | Variable |
+|---|---|---|
+| Shows your decisions that the start of the conversation did not | with the first edit in that part of the project, not from the terminal | `CONDUCTOR_PART_DECISIONS=0` |
+| Asks to offer a clean-up of overgrown project rules | at a conversation start, at most once a week | `CONDUCTOR_RULES_NOTICE=0` |
+| Refuses a commit that a failed check would not stop | before a command with `git commit` or `git push` | `CONDUCTOR_COMMIT_GUARD=0` |
+| Refuses a commit whose author or co-author is an AI | same place | `CONDUCTOR_COMMIT_IDENTITY=0` |
+| Reminds of the independent reviewer | with a large push to the main branch | `CONDUCTOR_REVIEW_REMINDER=0` |
+| Updates Conductor in a cloud session | when a new session starts | `CONDUCTOR_AUTO_UPDATE=0` |
 
-| What is limited | Variable | Default | Allowed |
-|---|---|---|---|
-| The plan state line | `CONDUCTOR_PLAN_STATUS_SECONDS` | 3 | 1–10 |
-| Finding lessons for a message | `CONDUCTOR_RECALL_SECONDS` | 3 | 1–10 |
-| Syntax check of shell and JavaScript files after an edit | `CONDUCTOR_SYNTAX_CHECK_SECONDS` | 5 | 1–60 |
-
-An unusable value means the default limit.
+`CONDUCTOR_COMMIT_GUARD=0` also turns off the two rows below it. Environment variables go into
+the `env` section of `~/.claude/settings.json` or into the system itself. Besides this, before
+the first edit of a file in a conversation its previous content is kept (the `snapshots` folder
+in `~/.claude/conductor/`, files up to 2 MB, for two weeks and at most the 40 latest
+conversations): from it the assistant takes back its own changes only.
 
 **Commit guard.** Before every terminal command that holds `git commit` or `git push`,
 Conductor reads the command line and refuses it when a step before the commit can fail
@@ -225,7 +269,8 @@ without stopping it: `check; git commit` (the semicolon runs the commit whatever
 `check || true; git commit`. The refusal names the step and the reason; the fix is always
 the same - run the step as its own command and read its result, or join everything with
 `&&` and no pipe. The guard runs nothing and knows no project; a command it cannot follow
-(`if`, a loop, a nested shell) is let through. To turn it off, set
+(`if`, a loop, a nested shell) is let through. It watches the Bash tool: a commit the assistant
+makes through the PowerShell tool it does not see. To turn it off, set
 `CONDUCTOR_COMMIT_GUARD=0`.
 
 The same guard keeps an AI from becoming the author or co-author of a commit (on GitHub
@@ -238,6 +283,19 @@ author (`--amend`) and one whose message comes from a file are not judged. To tu
 part alone off, set `CONDUCTOR_COMMIT_IDENTITY=0`. To stop Claude Code from adding such
 lines at all, set `"attribution": false` in its settings; personal settings do not reach
 cloud sessions - there the repository itself needs a `.claude/settings.json`.
+
+**Reminder about the independent reviewer.** Before a large piece of work is called done, one
+independent reviewer looks at it: another assistant that did not see how it was made and gets
+your request word for word. When 300 or more changed lines of code go to the main branch and
+the conversation held no such review, or most of the lines were written after it, the assistant
+sees one line next to the result of the push: start the review now, and tell you that the push
+came first. Nothing is refused. Tests, dependency lock files and built files do not count. A
+review is recognised by the title of the task given to a helper, by the line
+`Conductor preset: review` in that task, by the name or the opening of a script for several
+helpers, and by the review command that was started; the other words of the task do not count. The
+reminder does not see a push made through PowerShell, one to another branch, or one written in an
+unusual way (through a variable, say); edits made with terminal commands it does not count as
+written after the review.
 
 ### Install, update and remove from any directory
 
@@ -295,7 +353,8 @@ stays in place and is not enrolled as a Conductor-managed file.
 
 Migration does not force overwrites: modified program files or other agents' rules that
 cannot be verified as historical Conductor files stop replacement with
-`unmanaged file would be overwritten`. Keep them for manual comparison; do not delete
+`unmanaged file would be overwritten` and the path of the file. Keep them for manual comparison, or
+run the installer with `--replace-modified`: it saves a copy and replaces the file. Do not delete
 memory or registration to bypass the safeguard. A corrupt registration is not treated as
 a legacy installation. After migration, use normal `conductor update` and
 `conductor uninstall`; rollback restores the old files using the printed backup path.
@@ -497,8 +556,12 @@ switching the language. There are two manual paths, both local:
 
 | What | How |
 |---|---|
-| The language of one project in Claude Code | edit the `CLAUDE.md` at the project root — its language line is its own and is read immediately |
+| The language of one project in Claude Code | record a language decision of the project in its `.conductor/decisions.md` (example below); it holds from the next conversation |
 | The language of one project's adapters | `bash install-project.sh --repo <path> --language <name>` — overrides only that project, leaving the machine-wide choice untouched |
+
+```text
+2026-12-22 | [always] Reply in English in this project | the owner asks
+```
 
 ## Moving to another machine
 
@@ -544,8 +607,16 @@ conductor uninstall
 conductor uninstall --remove-lessons
 ```
 
-`bash uninstall.sh` from source uses the same mechanism.
-Lessons remain at their original location by default; `--keep-lessons` is compatible.
+`bash uninstall.sh` from source uses the same mechanism. From ordinary PowerShell run
+`conductor uninstall` itself: the word `bash` there may open the Linux inside Windows (WSL),
+which has its own home folder. If Conductor was never installed there, there is nothing to
+remove: the message names the folder that was searched and the command for Windows.
+Lessons remain at their original location by default; `--keep-lessons` is compatible. Once
+Conductor itself is gone, `bash uninstall.sh --remove-lessons` from source removes them (in Git
+Bash). If the Conductor folder was deleted by hand, the `conductor` command can no longer start; use
+`bash uninstall.sh` (on Windows in Git Bash): it removes the hooks left in the settings, and the
+command and the rules for Codex and Antigravity when they are exactly what this version installs;
+the others it names and leaves. Recorded decisions (`decisions.md`) are never deleted.
 Personal `CLAUDE.md`, verification results, RTK, Graphify, Superpowers and project rules
 remain. Modified managed files or an unrecognized installation without a manifest cause
 refusal without deletion. Backups live in `~/.local/state/conductor/updates/`.
@@ -574,9 +645,10 @@ adapters/         core-body.md — the shared rules text; the Cursor/Antigravity
                   are built from it and never edited by hand
 deploy/           the global CLAUDE.md
 tools/            digest builds, JSON config edits, lesson migration,
-                  doctor.sh — install health check, journal-report.sh — test-run
-                  journal reader, the remover for older versions' git hooks
-qa/               lint.sh — the linter for budgets, wiring, and wording;
+                  doctor.sh — install health check, the remover for older versions'
+                  git hooks
+qa/               all.py — every GitHub check at once, with one command;
+                  lint.sh — the linter for budgets, wiring, and wording;
                   lint-selftest.sh — the negative lint self-test;
                   settings-json-test.py — config-edit tests;
                   reports/ — control-group measurements and comparisons against it
@@ -588,4 +660,5 @@ Changes to what ships go only into its sources: `runtime/`, `adapters/core-body.
 digest headers `adapters/*/header.*`, `deploy/global-CLAUDE.md`, and the shipped tools
 `tools/settings-json.py` and `tools/migrate-lessons.sh`; then
 `bash tools/build-digests.sh`, `bash qa/lint.sh` and an installer: the repository is the
-source of truth, and the live copies are always built from it.
+source of truth, and the live copies are always built from it. Before a push, `python qa/all.py`
+runs the same checks as GitHub, but at the same time instead of one after another.

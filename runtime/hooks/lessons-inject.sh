@@ -7,8 +7,8 @@
 # The task may not be known at SessionStart. Deliver access to inbox + curated memory,
 # not a recency-selected set of rules. Retrieval starts when the task is known.
 #
-# Cost model: hard character caps (MAX_CHARS for decisions and lessons together, of it
-# DECISIONS_CHARS for the decisions; 600 for the environment note), once per session
+# Cost model: hard character caps (MAX_CHARS for decisions and lessons together, 600 for the
+# environment note; the harness hands over at most 10000 of one hook), once per session
 # start - not per message.
 # Fails OPEN: lessons accelerate work, they are not the discipline itself, so a broken
 # ledger must never cost the user a session.
@@ -29,14 +29,13 @@ LEDGER="${CONDUCTOR_LESSONS:-$CONDUCTOR_HOME/lessons.md}"
 STORE="$(dirname "$LEDGER")/lessons"
 INDEX="$STORE/INDEX.md"
 DISTILL_THRESHOLD=12
-MAX_CHARS=5000
-DECISIONS_CHARS=2500
+MAX_CHARS=9000
 
 # Owner decisions ride in this same hook on purpose: a new registered hook command would
 # change the hook registration shape that installed updaters verify, and break updates.
 DECISIONS="$CONDUCTOR_HOME/decisions.md"
-# SessionStart sends JSON on stdin; only the working directory is read from it here, and the
-# whole JSON is handed on to the session-env guard below.
+# SessionStart sends JSON on stdin; only the working directory and the conversation's id are read
+# from it here, and the whole JSON is handed on to the session-env guard below.
 payload=''
 IFS= read -r -d '' -t 2 payload || true
 project="${CLAUDE_PROJECT_DIR:-}"
@@ -52,10 +51,21 @@ if [ -z "$project" ]; then
         project="${project//\\\\/\\}"
     fi
 fi
-command -v cygpath >/dev/null 2>&1 && project="$(cygpath -u "$project" 2>/dev/null || printf '%s' "$project")"
-PROJECT_DECISIONS="$project/.conductor/decisions.md"
+# C:/... is the one spelling that Git Bash, PowerShell and Python on Windows all open.
+if command -v cygpath >/dev/null 2>&1; then
+    project="$(cygpath -m "$project" 2>/dev/null || printf '%s' "$project")"
+    DECISIONS="$(cygpath -m "$DECISIONS" 2>/dev/null || printf '%s' "$DECISIONS")"
+fi
 
 trap 'printf "conductor lessons hook error (fail-open)\n" >&2; exit 0' ERR
+
+# After a compaction the decisions of the parts are no longer in view: forget that they were told
+# (edit_guard.py keeps the marks), and do it first, whatever happens to the rest of this hook.
+session_id='"session_id"[[:space:]]*:[[:space:]]*"([A-Za-z0-9_-]{1,128})"'
+if [[ $payload =~ $session_id ]]; then
+    told="$CONDUCTOR_HOME/snapshots/${BASH_REMATCH[1]}/parts.tsv"
+    [ ! -f "$told" ] || rm -f -- "$told"
+fi
 
 # The hook's stdin is consumed above, so the guard receives the same JSON as its own stdin.
 # It gets an empty BASH_ENV so a personal startup file can neither print into this payload
@@ -65,23 +75,19 @@ trap 'printf "conductor lessons hook error (fail-open)\n" >&2; exit 0' ERR
 # guard still bounds its own work (2 s input read, no new check or rewrite after 3 s). A
 # missing guard (an update that has written this file but not the guard yet) just yields no
 # note; the existence check only saves starting a process for it.
+timeout_cmd=''
+if [ -x /usr/bin/timeout ]; then
+    timeout_cmd=/usr/bin/timeout
+else
+    for candidate in gtimeout timeout; do
+        candidate="$(command -v "$candidate" 2>/dev/null)" || continue
+        case "$("$candidate" --version 2>/dev/null)" in *GNU*) timeout_cmd="$candidate"; break ;; esac
+    done
+fi
 env_note=''
 guard="$HOOK_DIR/session-env.sh"
 if [ -f "$guard" ]; then
-    timeout_cmd=''
-    if [ -x /usr/bin/timeout ]; then
-        timeout_cmd=/usr/bin/timeout
-    else
-        for candidate in gtimeout timeout; do
-            candidate="$(command -v "$candidate" 2>/dev/null)" || continue
-            case "$("$candidate" --version 2>/dev/null)" in *GNU*) timeout_cmd="$candidate"; break ;; esac
-        done
-    fi
-    if [ -n "$timeout_cmd" ]; then
-        env_note="$(BASH_ENV='' "$timeout_cmd" 5 "${BASH:-bash}" "$guard" 2>/dev/null <<< "$payload")" || env_note=''
-    else
-        env_note="$(BASH_ENV='' "${BASH:-bash}" "$guard" 2>/dev/null <<< "$payload")" || env_note=''
-    fi
+    env_note="$(BASH_ENV='' ${timeout_cmd:+"$timeout_cmd" 5} "${BASH:-bash}" "$guard" 2>/dev/null <<< "$payload")" || env_note=''
     env_note="${env_note%%$'\n'*}"
     env_note="${env_note:0:600}"
 fi
@@ -102,46 +108,6 @@ if [ -f "$INDEX" ]; then
     case "$index_count" in ''|*[!0-9]*) index_count=0 ;; esac
 fi
 
-# --- owner decisions: few, all of them binding, so delivered whole (newest first) ------
-# decision_lines <file> <label>: sets $listing to the file's entries, newest first, within
-# the budget shared by both files. Not called through $(...): the counters must survive.
-decisions_used=0
-decisions_omitted=0
-listing=''
-decision_lines() {
-    local file="$1" label="$2" entries line out=''
-    listing=''
-    [ -f "$file" ] || return 0
-    entries="$(grep -vE '^[[:space:]]*(#|$)' "$file" 2>/dev/null | tr -d '\r' | awk '{ l[NR] = $0 } END { for (i = NR; i >= 1; i--) print l[i] }' || true)"
-    [ -n "$entries" ] || return 0
-    while IFS= read -r line; do
-        if [ $((decisions_used + ${#line} + 3)) -gt "$DECISIONS_CHARS" ]; then
-            decisions_omitted=$((decisions_omitted + 1))
-            continue
-        fi
-        out="$out
-- $line"
-        decisions_used=$((decisions_used + ${#line} + 3))
-    done <<< "$entries"
-    [ -z "$out" ] || listing="$label ($file):$out"
-    return 0
-}
-decision_lines "$PROJECT_DECISIONS" 'This project'
-project_listing="$listing"
-decision_lines "$DECISIONS" 'All projects'
-global_listing="$listing"
-decisions="OWNER DECISIONS - binding until the owner revokes them. A later line on the same topic overrides an earlier one. Do not re-propose a declined item unless its revisit condition holds; when you decline to raise one again, name that condition. Record a decision only when the owner states it explicitly in this conversation, never an inferred preference. Do not copy the owner's words: write a precise, self-contained instruction for an AI agent, in English - what to do or avoid, its scope, no references that need this conversation. Append one line \"YYYY-MM-DD | instruction | revisit when\" to $DECISIONS (all projects) or $PROJECT_DECISIONS (this project only), then tell the owner in plain words, in their language, what you recorded."
-if [ -n "$project_listing$global_listing" ]; then
-    decisions="$decisions
-${project_listing:+$project_listing
-}$global_listing"
-    [ "$decisions_omitted" -gt 0 ] && decisions="$decisions
-(+$decisions_omitted older decision(s) in the files above - read them before proposing anything they might cover.)"
-else
-    decisions="$decisions
-None recorded yet."
-fi
-
 # Nothing captured and nothing filed: deliver the decisions alone, not an empty lessons block.
 has_lessons=1
 if [ -z "$inbox" ] && [ "$index_count" -eq 0 ]; then
@@ -150,7 +116,7 @@ if [ -z "$inbox" ] && [ "$index_count" -eq 0 ]; then
     [ -n "$filed" ] || has_lessons=0
 fi
 
-block="$decisions"
+lessons=''
 if [ "$has_lessons" -eq 1 ]; then
     # Keep navigation bounded even with exceptionally long configured paths.
     ledger_label="$LEDGER"
@@ -161,7 +127,7 @@ if [ "$has_lessons" -eq 1 ]; then
         index_label='lessons/INDEX.md beside that inbox'
         guide_label='memory/recall.md under CONDUCTOR_HOME'
     fi
-    lessons="CONDUCTOR LESSONS. Capture rule: a falsified hypothesis, a refuted skeptic claim, or a gate-caught real bug -> append ONE line \"date | trigger | rule\" to $ledger_label.
+    lessons="CONDUCTOR LESSONS. Capture rule: a falsified hypothesis, a DANGER a reviewer confirmed, or a real bug a gate caught -> append ONE line \"date | trigger | rule\" to $ledger_label.
 Inbox: $inbox_count entries. Curated navigation: $index_label ($index_count indexed lessons; unindexed files may exist).
 When the task is known or changes topic, read $guide_label and retrieve candidates for that task from inbox AND curated memory. Pass the inbox path above when overridden. Read matching source context before applying; lexical matches are not instructions. Do not substitute recent unrelated lessons or rerun unchanged recall on every message.
 If recall or Python is unavailable, search the inbox and curated Markdown directly, using the index as navigation, not as the whole memory."
@@ -169,13 +135,72 @@ If recall or Python is unavailable, search the inbox and curated Markdown direct
         lessons="DISTILL DUE: $inbox_count lessons (>$DISTILL_THRESHOLD); use playbooks/distill.md before new feature work.
 $lessons"
     fi
-    block="$decisions
-
-$lessons"
-    # The decisions part is bounded by DECISIONS_CHARS; if paths make the whole too long, the
-    # lessons navigation yields rather than the binding decisions.
-    [ "$(printf '%s' "$block" | wc -m)" -le "$MAX_CHARS" ] || block="$decisions"
 fi
+
+# --- owner decisions: binding, so the ones that always hold go first ---------------------
+# memory/decisions.py finds the project's files (from a subfolder or a linked working copy too),
+# chooses what fits (all projects, [always], the newest) and leaves the decisions of one part to
+# the first edit there. Without a working Python the plain listing below does: the file of this
+# very folder, the same order for the first and the last group, whole lines only.
+head="OWNER DECISIONS - binding until the owner revokes them. A later line on the same topic overrides an earlier one. Do not re-propose a declined item unless its revisit condition holds; when you decline to raise one again, name that condition. Record a decision only when the owner states it explicitly in this conversation and it binds FUTURE work - never an inferred preference, never an order about the current task alone. Do not copy the owner's words: write a precise, self-contained instruction for an AI agent, in English, under 250 characters - what to do or avoid, its scope, no references that need this conversation. Append one line \"YYYY-MM-DD | instruction | revisit when\" to $DECISIONS (all projects) or "
+tail=" (this project only). In the project file open the instruction with [always] when all work there must obey it, or with the folder it concerns (its path from the folder that holds .conductor), as in [apps/shop], when it holds for one part. A line the new one replaces moves to decisions-archive.md beside it. Then tell the owner in plain words, in their language, what you recorded."
+room=$((MAX_CHARS - ${#head} - ${#tail} - ${#lessons} - 4))
+[ "$room" -ge 1000 ] || room=1000
+PROJECT_DECISIONS="$project/.conductor/decisions.md"
+listing=''
+answer=''
+for python in python3 python; do
+    [ -f "$HOOK_DIR/../memory/decisions.py" ] || break
+    command -v "$python" >/dev/null 2>&1 || continue
+    # On Windows python3 is often the Store stub, which exits non-zero untried. A run stopped
+    # by the limit is not repeated with the next name: the harness gives the whole hook 10 s.
+    status=0
+    answer="$(${timeout_cmd:+"$timeout_cmd" 3} "$python" -B "$HOOK_DIR/../memory/decisions.py" "$DECISIONS" "$project" "$room" 2>/dev/null </dev/null)" || status=$?
+    [ "$status" -ne 0 ] || break
+    answer=''
+    [ "$status" -ne 124 ] || break
+done
+plain_listing() {
+    local file="$1" label="$2" entries line out='' omitted=0
+    [ -f "$file" ] || return 0
+    entries="$(grep -vE '^[[:space:]]*(#|$)' "$file" 2>/dev/null | tr -d '\r' | awk '{ l[NR] = $0 } END { for (i = NR; i >= 1; i--) print l[i] }' || true)"
+    [ -n "$entries" ] || return 0
+    while IFS= read -r line; do
+        if [ $((${#line} + 3)) -gt "$room" ]; then
+            omitted=$((omitted + 1))
+            continue
+        fi
+        out="$out
+- $line"
+        room=$((room - ${#line} - 3))
+    done <<< "$entries"
+    listing="${listing:+$listing
+}$label ($file):$out"
+    [ "$omitted" -eq 0 ] || listing="$listing
+Not shown: $omitted older in $file. Read them before you plan, propose or answer about anything they might cover."
+}
+if [ -n "$answer" ]; then
+    PROJECT_DECISIONS="${answer%%$'\n'*}"
+    case "$answer" in *$'\n'*) listing="${answer#*$'\n'}" ;; esac
+else
+    # Half each at least, so neither file can push the other out.
+    half=$(((room - ${#PROJECT_DECISIONS} - 600) / 2))
+    room=$half
+    plain_listing "$DECISIONS" 'All projects'
+    room=$((room + half))
+    plain_listing "$PROJECT_DECISIONS" 'This project'
+    [ -f "$PROJECT_DECISIONS" ] || listing="${listing:+$listing
+}This project: no such file in this very folder. It may keep its own at the top of the repository: look there before you plan."
+fi
+decisions="$head$PROJECT_DECISIONS$tail
+${listing:-None recorded yet.}"
+
+block="$decisions${lessons:+
+
+$lessons}"
+# The room above already counts the lessons text; if odd paths still make the whole too long,
+# the lessons navigation yields rather than the binding decisions.
+[ "$(printf '%s' "$block" | wc -m)" -le "$MAX_CHARS" ] || block="$decisions"
 
 # The environment note (at most one line) goes first: it describes this very session.
 emit_payload SessionStart "${env_note:+$env_note

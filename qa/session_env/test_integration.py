@@ -38,7 +38,7 @@ class IntegrationTest(GuardCase):
         self.assertIn("OWNER DECISIONS", both)
         self.assertIn("CONDUCTOR LESSONS", both)
         # MAX_CHARS (decisions and lessons) plus the one-line note of at most 600 characters.
-        self.assertLessEqual(len(both), 5000 + 600 + 1)
+        self.assertLessEqual(len(both), 9000 + 600 + 1)
 
     def test_lessons_block_is_unchanged_without_a_session_environment(self):
         (self.home / "lessons.md").write_text("2026-10-29 | fixture | KEEP_RULE\n", encoding="utf-8")
@@ -49,9 +49,11 @@ class IntegrationTest(GuardCase):
         self.assertIn("CONDUCTOR LESSONS.", with_guard)
 
     def hooks_copy(self, guard_body=None):
-        """runtime/hooks copied aside; the guard replaced by `guard_body`, or removed when None."""
+        """runtime/hooks copied aside with the memory/ they call; the guard replaced by
+        `guard_body`, or removed when None."""
         folder = self.root / "hooks-copy"
         shutil.copytree(LESSONS_HOOK.parent, folder)
+        shutil.copytree(LESSONS_HOOK.parent.parent / "memory", self.root / "memory")
         guard = folder / "session-env.sh"
         if guard_body is None:
             guard.unlink()

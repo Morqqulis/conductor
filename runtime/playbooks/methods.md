@@ -5,8 +5,9 @@ or when about to apply "the usual approach" to an unusual task.
 
 ## The dispatch rule
 Name the task's ESSENCE in one line before designing the work: which uncertainty
-dominates? That uncertainty picks the method. Announce both — "essence: <e> -> method:
-<m>" — an unannounced method choice cannot be examined or corrected. Two essences
+dominates? That uncertainty picks the method. Write both down before the first step — "essence:
+<e> -> method: <m>", in plain words where the owner reads it — an unwritten choice cannot be
+examined or corrected. Two essences
 competing -> the riskier one wins, say which. None fits -> say so and improvise
 EXPLICITLY; a named improvisation is reviewable, a silent one is not.
 

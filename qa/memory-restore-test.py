@@ -64,13 +64,18 @@ class RecoveryTests(unittest.TestCase):
         self.git("clone", "--bare", self.source, self.bare)
         self.destination = self.home / ".claude/conductor"
 
-    def run_command(self, argv, expected=0, **kwargs):
+    def run_command(self, argv, expected=0, encoding="utf-8", **kwargs):
         result = subprocess.run(list(map(str, argv)), env=self.env, cwd=self.root,
-                                input="", text=True, encoding="utf-8", errors="replace",
+                                input="", text=True, encoding=encoding, errors="replace",
                                 capture_output=True, timeout=90, **kwargs)
         self.assertEqual(result.returncode, expected,
                          f"{argv}\nstdout:\n{result.stdout}\nstderr:\n{result.stderr}")
         return result
+
+    def powershell(self, *args):
+        """PowerShell answers in the console's encoding: cp866 on a Russian Windows, not UTF-8."""
+        page = self.run_command([POWERSHELL, "-NoProfile", "-Command", "[Console]::OutputEncoding.CodePage"])
+        return self.run_command([POWERSHELL, "-NoProfile", *args], encoding="cp" + page.stdout.strip())
 
     def git(self, *args):
         return self.run_command(["git", "-c", "core.hooksPath=" + os.devnull, *args]).stdout.strip()
@@ -241,8 +246,8 @@ class RecoveryTests(unittest.TestCase):
     def test_schedule_definition_and_safe_bash_arguments(self):
         self.destination = self.home / "memory $() & 'кириллица`"
         self.clone()
-        result = self.run_command([POWERSHELL, "-NoProfile", "-File", SCHEDULE,
-                                   "-MemoryDirectory", self.destination, "-BashPath", BASH, "-DryRun"])
+        result = self.powershell("-File", SCHEDULE, "-MemoryDirectory", self.destination,
+                                 "-BashPath", BASH, "-DryRun")
         definition = json.loads(result.stdout)
         self.assertEqual(definition["TaskName"], "ConductorMemoryBackup")
         self.assertEqual(definition["Execute"], str(Path(BASH).resolve()))
@@ -259,9 +264,10 @@ class RecoveryTests(unittest.TestCase):
                                 text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(Path(marker.read_text(encoding="utf-8").strip()), script)
-        whatif = self.run_command([POWERSHELL, "-NoProfile", "-File", SCHEDULE,
-                                  "-MemoryDirectory", self.destination, "-BashPath", BASH, "-WhatIf"])
-        self.assertIn("What if:", whatif.stdout)
+        whatif = self.powershell("-File", SCHEDULE, "-MemoryDirectory", self.destination,
+                                 "-BashPath", BASH, "-WhatIf")
+        # The script's own words: PowerShell translates its "What if:".
+        self.assertIn("Register daily memory backup for the current signed-in user", whatif.stdout)
 
 
 if __name__ == "__main__":

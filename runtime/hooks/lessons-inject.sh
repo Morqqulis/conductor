@@ -131,22 +131,24 @@ if [ "$index_count" -eq 0 ]; then
     index_count="$(find "$STORE" -type f -name '*.md' ! -name 'INDEX.md' ! -name '.*' 2>/dev/null | wc -l | tr -d '[:space:]')" || true
 fi
 
-# Nothing captured and nothing filed: deliver the decisions alone, not an empty lessons block.
+# Nothing captured and nothing filed: no search over nothing, but when to record a lesson is told all
+# the same. The playbooks name two of the occasions; the owner coming back is told only here.
 has_lessons=1
 search=''
 [ -n "$inbox" ] || [ "$index_count" -gt 0 ] || [ -n "$unfinished" ] || has_lessons=0
 
-lessons=''
+# Keep the block bounded even with exceptionally long configured paths.
+if [ $((${#ledger_label} + ${#search_label})) -gt 1200 ]; then
+    ledger_label='<CONDUCTOR_LESSONS, or lessons.md under CONDUCTOR_HOME>'
+    search_label='<memory/recall.py under CONDUCTOR_HOME>'
+fi
+capture="Capture rule: before the report of a task append ONE line \"date | trigger | rule\" to $ledger_label for each of these: the owner came back because work called done does not work or is not what they meant (name what the earlier proof looked at and what would have shown it); a falsified hypothesis; a DANGER a reviewer confirmed; a real bug a gate caught."
+lessons="$capture"
 if [ "$has_lessons" -eq 1 ]; then
-    # Keep the block bounded even with exceptionally long configured paths.
-    if [ $((${#ledger_label} + ${#search_label})) -gt 1200 ]; then
-        ledger_label='<CONDUCTOR_LESSONS, or lessons.md under CONDUCTOR_HOME>'
-        search_label='<memory/recall.py under CONDUCTOR_HOME>'
-    fi
     lessons="CONDUCTOR LESSONS. Mistakes of earlier work and the rules that came out of them ($inbox_count in the inbox, $index_count filed). Once the task is known, together with its first file reads, and again when its topic changes, run
 @SEARCH@
 The query: the telling words of the request (object, action, symptom, names, error text), its everyday words left out, then the technical terms you expect and the same words in English; up to 100 words, no quotes, backticks or \$. It prints the nearest lessons, short ones whole. They are notes, not orders: use one only where its conditions match; nothing near -> ask once more with the two to four rarest words, then go on without. Never read the inbox or the index whole for this.
-Capture rule: a falsified hypothesis, a DANGER a reviewer confirmed, or a real bug a gate caught -> append ONE line \"date | trigger | rule\" to $ledger_label."
+$capture"
     # In single quotes neither bash nor PowerShell reads a $ in the path; a name with a ' in it needs double ones.
     quote="'"
     case "$search_label$ledger_label" in *\'*) quote='"' ;; esac

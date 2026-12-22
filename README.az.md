@@ -562,6 +562,7 @@ digər əməliyyat sistemləri bu alət üçün hələ yoxlanmayıb.
    etibarsız etmir. Agentin hesabatı, sübutları araşdırılmadan, kifayət deyil.
 3. Commit-dən əvvəl AI sübutların commit üçün hazırlanmış dəyişikliklərə uyğunluğunu
    yoxlayır. Hesabatda dəyişikliyə baxış, təkrar istifadə olunan nəticə və yeni icra ayrılır.
+   Yoxlama ekranda aparılıbsa, AI baxdığı ekran şəklini göstərir və ya onun harada olduğunu yazır.
 
 Tam test dəsti və yığım yalnız dəyişikliyin təsiri və ya layihənin açıq tələbi əsasında
 lazımdır, hər commit və push-dan əvvəl avtomatik deyil. Təsir aydın deyilsə, əvvəl
@@ -624,7 +625,9 @@ Dərslərə qulluq üçün mənbə kodunun surəti də lazım deyil: quraşdır�
 Bu, bir əmrdir: dərsləri fayllara yerləşdirir və əvvəlkiləri təkrarlayanların adını çəkir.
 Yarımçıq qalan işi növbəti işə salma davam etdirir, sözbəsöz artıq yerləşdirilmiş dərs isə ikinci
 dəfə yazılmır.
-Hər sessiya öz dərslərini istənilən layihədə özü yazır və yerləşdirir. Təkrarlanan dərs
+Hər sessiya öz dərslərini istənilən layihədə özü yazır və yerləşdirir. Dərs yazmağın əsas səbəbi:
+sahib geri qayıdıb, çünki görülən iş işləmir və ya istədiyi bu deyildi. Qalan səbəblər: səbəb haqqında
+yanlış fərziyyə, yoxlayıcının təsdiqlədiyi təhlükə və yoxlamanın tutduğu real xəta. Təkrarlanan dərs
 qaydaya namizəddir: qaydalar yalnız Conductor mənbə kodunda dəyişir, ona görə sessiya onu
 axtarır (`CONDUCTOR_SOURCE` dəyişəni və ya Conductor qovluğundakı `source-checkout` faylı;
 tapmasa, mənbənin harada olduğunu bir dəfə soruşur və cavabı yadda saxlayır). Tapsa, dərsi

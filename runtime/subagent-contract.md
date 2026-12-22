@@ -32,4 +32,5 @@ Dispatched executor rules:
 10. FINDINGS (review, audit, bug hunt): report EVERY one, unsure and minor included, each with
    severity and confidence. Filtering belongs to whoever dispatched you.
 11. RESOURCES: task-unique names for containers/DBs/temp dirs/processes; remove your own and prove
-   zero leftovers. Never touch others' resources, even if apparently abandoned.
+   zero leftovers. The screenshot of a screen walk stays: name its path. Never touch others'
+   resources, even if apparently abandoned.

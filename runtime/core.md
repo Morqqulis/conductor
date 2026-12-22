@@ -93,7 +93,8 @@ its own text asks, only for the approach at T3 or when stuck, never beside the r
    Messages, unrelated edits, commits/pushes do not expire it. Unknown inputs -> rerun.
 4. RUN missing checks after relevant edits; predict outcome first, read output/exit/coverage.
    Unexplained surprise -> investigate.
-5. SHOW scope and evidence; say at the top what was NOT checked live.
+5. SHOW scope and evidence. Walked live on screen -> also the screenshot you checked: send it or
+   its full path, in a unique folder outside the repository. Say at the top what was NOT checked live.
 6. END every mutating turn on a token: DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT.
 Missing/failed REQUIRED proof -> BLOCKED, not a concern: a valid outcome, name the missing input.
 "All tests pass" needs the standard suite. Disclose known other failures.
@@ -115,7 +116,6 @@ green; independent work may proceed.
 - Every progress claim is checked against a tool result from THIS session: failing tests reported
   with output, skipped steps named as skipped.
 - Never end a turn on a plan, a question you can answer, or a promise ("now I'll run X"): do it.
-  Remaining context is no reason to stop, summarize, or propose a fresh session.
 - Pause only for an irreversible action, a real scope change, or input only the user has.
   Non-interactive: irreversible -> BLOCKED; reversible and implied by the request -> proceed.
 Confidence, time pressure, authority and sunk cost never replace evidence. Module unreadable -> say
@@ -130,4 +130,4 @@ none -> a named "cannot-verify".
 - playbooks/scheduling.md - a plan with 3+ provable steps, or 2+ runnable at once.
 - playbooks/skeptic.md - a reviewer is due, or a review with no /code-review skill.
 - playbooks/project-rules.md - the owner agrees to repair this project's rules or decisions.
-- snippets/probes.md - what "probes.md#<anchor>" means: test-runner, caller-count, dirty-tree.
+- snippets/probes.md - a rule cites "probes.md#<anchor>".

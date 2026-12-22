@@ -29,6 +29,8 @@ methods.md RUN-BEFORE-JUDGING AUDIT: reading alone does not complete it.
    "inferred, not verified" explicitly.
 An absence finding ("nothing calls X", "no warnings", "never sent outside") needs the FULL
 search or output scanned, with the count shown; logs, error reports and analytics count.
+A broken search is silent too: the same command, unchanged but for the name, must first find
+something you know is there and end without an error.
 
 ## Tripwires (in your own output)
 - "this framework usually…" / "typically this means…" -> priors are not evidence; open the

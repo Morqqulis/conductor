@@ -209,6 +209,30 @@ sed -i 's/No turn ends on "waiting"/Waiting is fine/' "$WORK/runtime/playbooks/s
 expect_fail "no-idling rule removed" \
     "no-idling rule missing in runtime/playbooks/scheduling.md" \
     runtime/playbooks/scheduling.md
+sed -i 's/Capability denials, not advice/Rules/' "$WORK/runtime/core.md"
+expect_fail "the words that keep the independent reviewer called removed" \
+    "'capability denials, not advice' missing in runtime/core.md" \
+    runtime/core.md
+sed -i 's/the owner came back/something went wrong/' "$WORK/runtime/hooks/lessons-inject.sh"
+expect_fail "capture rule without the owner coming back" \
+    "capture rule (a lesson when the owner came back) missing in runtime/hooks/lessons-inject.sh" \
+    runtime/hooks/lessons-inject.sh
+sed -i 's/also the screenshot you checked/a word about it/' "$WORK/runtime/core.md"
+expect_fail "screenshot rule removed" \
+    'proof the owner can see (the screenshot of a live walk, in a folder of its own) missing in runtime/core.md' \
+    runtime/core.md
+sed -i 's/in a unique folder outside the repository/wherever it lies/' "$WORK/runtime/core.md"
+expect_fail "screenshot allowed to land in the repository" \
+    'proof the owner can see (the screenshot of a live walk, in a folder of its own) missing in runtime/core.md' \
+    runtime/core.md
+sed -i 's/must first find/may find/' "$WORK/runtime/playbooks/investigating.md"
+expect_fail "broken-search rule removed from a playbook" \
+    'broken-search rule ("nothing found" counts only beside a known case) missing in runtime/playbooks/investigating.md' \
+    runtime/playbooks/investigating.md
+sed -i 's/proof only when the same command/proof when a command/' "$WORK/deploy/global-CLAUDE.md"
+expect_fail "broken-search rule removed from the values file" \
+    'broken-search rule ("nothing found" counts only beside a known case) missing in deploy/global-CLAUDE.md' \
+    deploy/global-CLAUDE.md
 sed -i 's/other instances of the same defect/nothing else/' "$WORK/runtime/playbooks/debugging.md"
 expect_fail "reach rule for fixes removed" \
     "reach rule for fixes (other instances of the same defect) missing in runtime/playbooks/debugging.md" \

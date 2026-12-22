@@ -50,8 +50,8 @@ the same prompt, opening with "First read <module base>/snippets/reviewer.md and
   findings never start one, leftovers are named to the owner.
 - DANGER again in round two -> stop patching: the approach is wrong; rethink it (methods.md)
   before the next edit. Again in round three -> BLOCKED, both lists go to the owner.
-- A confirmed DANGER is a lesson: one line to ~/.claude/conductor/lessons.md
-  (date | trigger | rule).
+- A confirmed DANGER is a lesson: one line (date | trigger | rule) in the file the Capture
+  rule names.
 
 ## Inline mode (no subagents, or a review with no /code-review skill)
 Your own work: in a SEPARATE message from the one that wrote it; another's diff: at once. Follow

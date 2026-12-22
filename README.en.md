@@ -553,7 +553,8 @@ Windows and Linux are tested in CI; other operating systems are not yet verified
    configuration and environment are unchanged. A new message, unrelated edit or commit
    alone does not invalidate it. An agent's report without inspected artifacts is insufficient.
 3. Before committing, the AI matches evidence to staged changes. The report distinguishes
-   diff inspection, reused results and new runs.
+   diff inspection, reused results and new runs. What was checked on a screen comes with the
+   screenshot the AI looked at, or with the path to it.
 
 Full suites and builds require an impact-based reason or an explicit project requirement,
 not merely a commit or push. Unclear impact is investigated first, then checks are widened
@@ -614,8 +615,10 @@ Lesson maintenance also works without a source checkout: the installer ships
 `memory/migrate-lessons.sh` beside runtime; follow `playbooks/distill.md`. It is one
 command: it files the lessons and names the ones that repeat earlier ones. The next run takes up an
 interrupted one, and a lesson already filed word for word is not filed again.
-Every session records and files its own lessons, in any project. A recurring lesson is a
-candidate for a rule: rules change only in the Conductor source, so the session looks for
+Every session records and files its own lessons, in any project. The main reason to record one: the
+owner came back because what was done does not work or is not what they meant. The others: a wrong
+guess about a cause, a danger the reviewer confirmed, and a real bug a check caught. A recurring
+lesson is a candidate for a rule: rules change only in the Conductor source, so the session looks for
 it (the `CONDUCTOR_SOURCE` variable or the `source-checkout` file in the Conductor folder;
 not found - it asks once where the source lives and remembers the answer). Found - it turns
 the lesson into a rule itself; no source on this computer - it puts the candidate into

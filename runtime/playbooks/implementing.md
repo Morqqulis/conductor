@@ -20,7 +20,7 @@ the entire current file is yours. Own deletion requires a recoverable pre-task s
 No blanket stash/reset/clean; even path-scoped stash may hide user/test hunks. Falsify in
 an isolated copy of CURRENT files/tests; debugging.md has the guarded example.
 T1 display-only prose: small snapshot + diff review suffice; no test/build ritual.
-Behavior changes still follow Step 4. Iron Law 3 still gates irreversible actions.
+Iron Law 3 still gates irreversible actions.
 
 ## Restraint (scope is a contract, not a starting point)
 Finish the requested scope; no unrequested features, refactors, helpers or hypothetical needs.
@@ -90,7 +90,8 @@ Tests that deceive: zero tests ran; a race that cannot happen; a threshold not t
 boundary; a pinned date beside a real clock (database defaults too); a "never leaks" test whose
 input could not leak; a grep for one spelling (prefer the compiler, linter or types). Read counts
 and output, not only exit codes; fixtures must not touch real state.
-"No warnings / no errors / nothing left" needs the FULL output scanned, with the count shown.
+"No warnings/errors/leftovers": scan the FULL output, show the count. Broken searches are silent:
+the same command must first find a known case.
 CI on the target platform exists -> use it before asking a person to test by hand.
 The project's full run takes minutes -> offer once, in the report, to make its independent parts
 run at the same time.

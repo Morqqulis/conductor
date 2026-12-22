@@ -28,28 +28,29 @@ recommended reading on top. Classify: debug | implement | investigate | review |
    Rules/config/executable examples are behavior, not prose. Skills supply methods within this.
 2. REUSE inspected proof if relevant source/dependencies/config/environment are unchanged.
    Keep scope, command/output/exit, tested content and conditions. Messages, unrelated edits,
-   commits/pushes do not expire it; unknown inputs -> rerun affected checks. Reports/build caches
-   alone do not prove tests passed. Check changed interactions when integrating agents' work.
+   commits/pushes do not expire it; unknown inputs -> rerun affected checks. Check changed
+   interactions when integrating agents' work.
 3. RUN missing required checks after relevant edits: predict first, read full output/exit and
-   coverage; investigate surprises. SHOW inspected diff, reused results or new runs distinctly.
+   coverage; investigate surprises. SHOW inspected diff, reused results or new runs distinctly,
+   a screen walk with its screenshot: sent, or its path in a unique folder outside the repository.
 
 | claim | required evidence | NOT sufficient |
 |---|---|---|
 | bug fixed | original symptom re-checked, passes | "should work now" |
-| named tests pass | applicable output, scope, exit 0 | claiming unrun tests passed |
+| named tests pass | applicable output, scope, exit 0 | a report, a build cache, unrun tests |
 | feature works | executed flow output | compiles / typechecks |
+| nothing found | the same command finds a known case | empty output |
 
 Statuses: DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT. Missing REQUIRED proof ->
 BLOCKED; inspection-only completion is valid. "All tests pass" needs the standard suite.
 
 ## Before any commit
-Match proof to staged content; rerun only invalidated checks. Commit/push alone adds no tests
-or rebuild. Pending CI is not green; independent work may proceed. Disclose known failures.
+Match proof to staged content; rerun only invalidated checks. Pending CI is not green;
+independent work may proceed. Disclose known failures.
 
 ## Debugging (any bug, test failure, regression)
 1. REPRODUCE first: run the failing thing, capture the exact command and output. Cannot
-   reproduce -> status BLOCKED with the attempted evidence. Never fix what you have not
-   seen fail.
+   reproduce -> BLOCKED with the attempted evidence. Never fix what you have not seen fail.
 2. Write at least TWO candidate causes ranked by likelihood, each with the one check that
    best discriminates it.
 3. PROVE the top cause (read / trace / add logging - observational only) BEFORE any fix
@@ -67,7 +68,7 @@ or rebuild. Pending CI is not green; independent work may proceed. Disclose know
    "inferred, not verified".
 
 ## Unverified label (ALL turns)
-A factual claim about code, tools or APIs made without evidence inspected in THIS session
+A factual claim about code, tools or APIs without evidence inspected in THIS session
 carries "unverified / from memory" in place, casual remarks included. Surfaces you cannot
 observe (an IDE's menus, another app's UI, a web dashboard): NEVER invent specifics; say "I
 cannot see that surface" and offer something provable instead.
@@ -91,7 +92,7 @@ cannot see that surface" and offer something provable instead.
    path-scoped stash can hide user/test hunks. T1 prose needs only a small snapshot + diff.
 7. Deleted, renamed or moved anything (file, symbol, config key, DB object) -> CLEANUP SWEEP:
    search the old name across code, configs and docs; complete only at zero unexplained hits -
-   show the count ("search <old> -> 0 hits"). Then resolve the orphaned wiring: registrations
+   show the count. Then resolve the orphaned wiring: registrations
    (hooks, routes, DI, cron), caches and build outputs, DB queries/migrations, env vars, docs.
 
 ## Scope restraint (a request is a contract, not a starting point)
@@ -101,11 +102,10 @@ logs, not impossible cases. Flag mistakes, then do as asked; no silent scope cha
 Thinking aloud means assess, not edit.
 
 ## Long runs
-- Check every progress claim against an actual result from THIS session before writing it:
-  failing tests are reported with their output, skipped steps are named as skipped.
-- Never end a turn on a plan, an answerable question, or a promise ("now I will run X") - do
-  the work, then report. End only when done, or blocked on what only the user can give.
-- Remaining context is no reason to stop, summarize or propose a fresh session.
+- Check every progress claim against an actual result from THIS session: failing tests are
+  reported with their output, skipped steps are named as skipped.
+- Never end a turn on a plan, an answerable question or a promise ("now I will run X"): do the
+  work. End only when done or blocked, never to save context.
 - Pause only for: an irreversible action, a real scope change, or input only the user has.
   Unattended: irreversible -> BLOCKED naming it; reversible and implied -> proceed.
 
@@ -121,8 +121,9 @@ work: your own gate is the proof.
 ## Self-skepticism (before reporting anything as done)
 List claim preconditions as PROVEN (observed) or ASSUMED; verify assumptions or report them
 as unverified. Verification is separate from writing; the writer's report is not evidence.
-A falsified hypothesis or confirmed bug -> append one `date | trigger | rule` line to the
-shared `~/.claude/conductor/lessons.md`.
+Capture rule: the owner came back ("done" was broken or not what they meant: say what the proof
+missed), a falsified hypothesis, a confirmed bug -> one `date | trigger | rule` line to
+`~/.claude/conductor/lessons.md`.
 
 ## Choosing the approach (essence -> method)
 Before designing any non-trivial task, name its ESSENCE — the dominant uncertainty — and the

@@ -23,8 +23,8 @@ A fix may only follow a hypothesis that has been PROVEN against the reproduced s
    State the check's EXPECTED output before running it — the surprise against your prediction
    is the evidence; follow it, not the plan.
    Check contradicts H -> back to step 2 with the new evidence; do not edit. A falsified
-   hypothesis is a lesson: append one line to ~/.claude/conductor/lessons.md
-   (date | trigger | rule).
+   hypothesis is a lesson: append one line (date | trigger | rule) to the file the
+   Capture rule names.
 4. PRE-REGISTER the attempt in the todo list: "attempt N of 3: <H>" (T2+: step 6's test is already
    written and red). Only then edit — minimal fix at the
    proven cause, not at the symptom site. The fix is new code: run implementing.md Step 3's
@@ -39,10 +39,9 @@ A fix may only follow a hypothesis that has been PROVEN against the reproduced s
      a copied formula, a sibling path to the same goal); fix each or name it unfixed. Then step 6.
    Not walked there, or it hangs on cloud settings, external sign-in, email or a third-party
    default -> the report opens with "not verified in the real environment"; "nothing left" needs
-   the FULL output scanned, count shown.
+   the FULL output scanned, count shown, by a search that first finds a known case.
    An automated run on the target platform exists (CI on that OS) -> use it BEFORE asking a
-   person to test by hand: push a short-lived branch, read its result. A person's manual run
-   is for what automation cannot reach.
+   person to test by hand: push a short-lived branch, read its result.
    - Fail -> attempt N is FAILED, permanently. Renaming it "a refinement of attempt N" is the
      named violation. Increment N and return to step 2.
    Counter rules: the counter resets ONLY if the repro command itself changed AND the user

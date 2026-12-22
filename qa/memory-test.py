@@ -509,17 +509,22 @@ class MemoryTest(unittest.TestCase):
         self.assertIn(self.ledger.as_posix(), text)
 
     def test_due_empty_and_unicode(self):
-        # With no lessons the block carries only the owner-decisions part, never an empty
-        # lessons section.
+        # With no lessons there is nothing to search, but the first one must still get written:
+        # the block carries the owner's decisions and when to record a lesson, no empty section.
+        capture = (f'append ONE line "date | trigger | rule" to {self.ledger.as_posix()} for each of these: '
+                   "the owner came back")
         for prepare in (lambda: None, lambda: (self.ledger.write_text("# inbox\n", encoding="utf-8"),
                                                self.index.write_text("# index\n", encoding="utf-8"))):
             prepare()
             text = self.payload()
             self.assertTrue(text.startswith("OWNER DECISIONS"), text[:60])
             self.assertNotIn("CONDUCTOR LESSONS", text)
+            self.assertNotIn("memory/recall.py", text)
+            self.assertIn(capture, text)
         self.ledger.write_text("\n".join(f"2026-09-25 | урок-{i} | yaddaş ə сохранён" for i in range(13)), encoding="utf-8")
         text = self.payload()
         self.assertIn("DISTILL DUE", text)
+        self.assertIn(capture, text)
         self.assertIn("13 in the inbox", text)
         self.assertNotIn("урок-12", text)
         self.assertNotIn("yaddaş ə сохранён", text)

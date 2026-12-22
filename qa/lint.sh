@@ -147,6 +147,35 @@ tr '\n' ' ' < "$RUNTIME/playbooks/skeptic.md" | grep -qF 'The owner asked, word 
     check 1 "reviewer prompt lost the owner's own words in runtime/playbooks/skeptic.md"
 tr '\n' ' ' < "$RUNTIME/playbooks/scheduling.md" | grep -qF 'No turn ends on "waiting"' || \
     check 1 "no-idling rule missing in runtime/playbooks/scheduling.md"
+# Measured 2026-12-22 on a repair that touched money: without these words 0 agents of 3 called the
+# independent reviewer; with them put back and nothing else changed, 3 of 3
+# (qa/reports/owner-came-back-2026-12-22.md).
+for f in "$CORE" "$ADAPTERS/core-body.md"; do
+    grep -qF 'apability denials, not advice' "$f" || \
+        check 1 "'capability denials, not advice' missing in ${f#$ROOT/} (agents then skip the independent reviewer)"
+done
+# Playbooks send the agent to "the Capture rule" by name, so the session-start block carries that name.
+# A tool that gets neither block nor playbooks has the same rule in its digest.
+for f in "$RUNTIME/hooks/lessons-inject.sh" "$ADAPTERS/core-body.md"; do
+    tr '\n' ' ' < "$f" | grep -qE 'Capture rule: .*the owner came back' || \
+        check 1 "capture rule (a lesson when the owner came back) missing in ${f#$ROOT/}"
+done
+# says <file> <phrase> <rule>: the phrase stands in the file, wherever its lines are broken
+says() { tr -s '\n ' ' ' < "$ROOT/$1" | grep -qF "$2" || check 1 "$3 missing in $1"; }
+# In a unique folder: of three trial conversations at the same time two named the same picture, and the
+# later one had overwritten it by the time the owner would have opened the first answer.
+shown='proof the owner can see (the screenshot of a live walk, in a folder of its own)'
+says runtime/core.md 'also the screenshot you checked' "$shown"
+says runtime/core.md 'in a unique folder outside the repository' "$shown"
+says adapters/core-body.md 'a screen walk with its screenshot' "$shown"
+says adapters/core-body.md 'in a unique folder outside the repository' "$shown"
+# Each kind of work loads its own text, so the rule stands in every one of them.
+known='broken-search rule ("nothing found" counts only beside a known case)'
+says runtime/playbooks/investigating.md 'must first find something you know is there' "$known"
+says runtime/playbooks/implementing.md 'must first find a known case' "$known"
+says runtime/playbooks/debugging.md 'by a search that first finds a known case' "$known"
+says adapters/core-body.md 'the same command finds a known case' "$known"
+says deploy/global-CLAUDE.md 'the same command finds something you know is there' "$known"
 for loaded in debugging implementing; do
     tr '\n' ' ' < "$RUNTIME/playbooks/$loaded.md" | grep -qF 'not verified in the real environment' || \
         check 1 "reality/absence claims missing in runtime/playbooks/$loaded.md (verification.md alone is rarely loaded)"

@@ -435,7 +435,7 @@ class EditRitualTest(unittest.TestCase):
         start = json.dumps({"session_id": "s-1", "cwd": str(self.work), "source": "compact"})
         stubs = self.base / "no-python"
         stubs.mkdir()
-        for name in ("python3", "python"):
+        for name in ("python3", "python", "py"):
             (stubs / name).write_text("#!/usr/bin/env bash\nexit 9\n", encoding="utf-8")
             (stubs / name).chmod(0o755)
         for python in ("works", "does not answer in time"):  # then the marks have to go all the same
@@ -446,6 +446,18 @@ class EditRitualTest(unittest.TestCase):
                                         input=start.encode("utf-8"), capture_output=True, timeout=30)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn("SHOP_RULE", self.told(self.work / "apps/shop/cart.ts"))
+
+    def test_marks_that_cannot_be_removed_do_not_cost_the_session_its_decisions(self):
+        # On Windows another program may hold the file, and rm fails: the whole block went with it.
+        self.decisions("2026-11-01 | [always] EVERYWHERE | none", "2026-11-01 | [apps/shop] SHOP_RULE | none")
+        self.assertIn("SHOP_RULE", self.told(self.work / "apps/shop/cart.ts"))
+        result = subprocess.run([BASH, str(ROOT / "runtime/hooks/lessons-inject.sh")],
+                                env={**self.env, "BASH_FUNC_rm%%": "() { return 1; }"},
+                                input=json.dumps({"session_id": "s-1", "cwd": str(self.work)}).encode("utf-8"),
+                                capture_output=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("EVERYWHERE", result.stdout.decode("utf-8"))
+        self.assertIn("parts.tsv", result.stderr.decode("utf-8"))
 
 
 if __name__ == "__main__":

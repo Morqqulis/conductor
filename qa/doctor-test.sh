@@ -144,6 +144,18 @@ echo "PASS  restored complete installation"
 mv "$CONDUCTOR_DIR/memory/migrate-lessons.sh" "$SANDBOX/held-file"
 expect_runtime_failure "missing installed memory utility rejected" "runtime file missing or empty: memory/migrate-lessons.sh"
 mv "$SANDBOX/held-file" "$CONDUCTOR_DIR/memory/migrate-lessons.sh"
+# People without the sources have no tools/: the advice names the program that they do have.
+for i in 1 2 3 4 5 6 7 8 9 10 11 12 13; do echo "2026-12-01 | trigger $i | rule $i"; done > "$CONDUCTOR_DIR/lessons.md"
+mkdir -p "$CONDUCTOR_DIR/lessons"
+printf '# one\n' > "$CONDUCTOR_DIR/lessons/one.md"
+run_doctor
+if [ "$(grep -cF "$CONDUCTOR_DIR/memory/migrate-lessons.sh" <<< "$DOCTOR_OUTPUT")" -ne 2 ]; then
+    printf '%s\n' "$DOCTOR_OUTPUT"
+    echo "doctor test: the advice about lessons names no program that is installed" >&2
+    exit 1
+fi
+rm -r "$CONDUCTOR_DIR/lessons" "$CONDUCTOR_DIR/lessons.md"
+echo "PASS  advice about lessons names the installed program"
 # The installer never ships Python bytecode; a stray __pycache__ in the checkout must not be
 # demanded from the installed tree. Run a copied doctor so the real checkout stays untouched.
 mkdir -p "$SANDBOX/src/tools" "$SANDBOX/src/runtime"

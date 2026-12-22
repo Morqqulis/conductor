@@ -42,9 +42,9 @@ elif [ ! -f "$SETTINGS_TOOL" ]; then
     fail "hook registration audit unavailable: $SETTINGS_TOOL is missing"
 else
     PYTHON=''
-    for candidate in python3 python; do
+    for candidate in python3 python py; do  # `py` and the setting: see install.sh
         if command -v "$candidate" >/dev/null 2>&1 && \
-                "$candidate" -c 'import json' >/dev/null 2>&1; then
+                PYTHON_MANAGER_AUTOMATIC_INSTALL=false "$candidate" -c 'import json' >/dev/null 2>&1; then
             PYTHON="$candidate"
             break
         fi
@@ -171,7 +171,7 @@ if [ -f "$LEDGER" ]; then
     n="$(grep -cvE '^[[:space:]]*(#|$)' "$LEDGER" 2>/dev/null || true)"
     case "$n" in ''|*[!0-9]*) n=0 ;; esac
     if [ "$n" -gt "$DISTILL_THRESHOLD" ]; then
-        warn "lessons inbox holds $n lines (>$DISTILL_THRESHOLD) - DISTILL DUE (tools/migrate-lessons.sh + generalize)"
+        warn "lessons inbox holds $n lines (>$DISTILL_THRESHOLD) - DISTILL DUE: ask a session to sort them, or run bash \"$CONDUCTOR_DIR/memory/migrate-lessons.sh\""
     else
         pass "lessons inbox: $n line(s), under the distill threshold"
     fi
@@ -180,7 +180,7 @@ STORE="$CONDUCTOR_DIR/lessons"
 if [ -d "$STORE" ]; then
     lesson_files="$(find "$STORE" -maxdepth 1 -name '*.md' ! -name 'INDEX.md' 2>/dev/null | wc -l | tr -d '[:space:]')"
     if [ "$lesson_files" -gt 0 ] && [ ! -f "$STORE/INDEX.md" ]; then
-        warn "curated store holds $lesson_files lesson(s) but no INDEX.md - they are invisible to sessions; run tools/migrate-lessons.sh"
+        warn "curated store holds $lesson_files lesson(s) but no INDEX.md, the list of them; bash \"$CONDUCTOR_DIR/memory/migrate-lessons.sh\" builds it"
     elif [ -f "$STORE/INDEX.md" ]; then
         pass "curated store: $lesson_files lesson(s), index present"
     fi

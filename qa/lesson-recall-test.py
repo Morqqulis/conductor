@@ -49,6 +49,35 @@ class RecallTests(unittest.TestCase):
         self.assertEqual(data["candidates"][0]["matched_terms"], ["paths", "python", "windows"])
         self.assertTrue(data["scan_complete"])
 
+    def test_everyday_words_of_a_request_do_not_drown_the_telling_ones(self):
+        # A lesson was found by its own words among the first five in 4 cases of 100 once the
+        # query also held the everyday words of a request: more words matched elsewhere.
+        everyday = ("the page should work when i press a button and it does not so please fix this "
+                    "in the code and check that all of it is the same as before after your change").split()
+        for i in range(40):
+            self.lesson(f"plain-{i}.md", f"# Lesson {i}\n- date: 2026-09-26\n" + " ".join(everyday[i % 5:]) + "\n")
+        right = self.lesson("right.md", "# Promo codes typed with Cyrillic letters\n- date: 2020-01-01\n"
+                            "Compare the code after turning look-alike letters into Latin ones.\n")
+        data = self.run_cli("--query", "the promo codes " + " ".join(everyday), "--limit", "1")
+        self.assertEqual(data["candidates"][0]["source"], str(right.absolute()))
+
+    def test_a_long_entry_does_not_win_by_holding_every_word(self):
+        words = [f"word{i}" for i in range(300)]
+        self.lesson("long.md", "# Everything\n" + " ".join(words) + " invoice rounding\n")
+        right = self.lesson("right.md", "# Invoice rounding\nRound once.\n")
+        data = self.run_cli("--query", "invoice rounding word7", "--limit", "1")
+        self.assertEqual(data["candidates"][0]["source"], str(right.absolute()))
+
+    def test_a_short_lesson_is_printed_whole_and_a_long_one_by_its_line(self):
+        whole = "# Invoice rounding\n- date: 2026-09-26\n- trigger: totals differed\n\nRound once, at the end."
+        self.lesson("short.md", whole + "\n")
+        self.lesson("long.md", "# Notes\n" + "ordinary context\n" * 100 + "Totals differed in the archive.\n")
+        shown = {Path(item["source"]).name: item for item in
+                 self.run_cli("--query", "totals differed")["candidates"]}
+        self.assertEqual(shown["short.md"]["excerpt"], whole)
+        self.assertEqual(shown["short.md"]["line"], 3)
+        self.assertEqual(shown["long.md"]["excerpt"], "Totals differed in the archive.")
+
     def test_no_match_is_not_filled_with_recent_entries(self):
         self.lesson("new.md", "# Logo design\n- date: 2026-09-26\nChoose blue.\n")
         data = self.run_cli("--query", "Rust borrow lifetimes")

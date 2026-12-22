@@ -40,6 +40,7 @@ from collections import Counter
 import os
 from pathlib import Path
 import re
+import stat
 
 from project_folders import around, checkout, folders, in_main_checkout, repository, same_project, shared_data
 import rules_size
@@ -68,9 +69,10 @@ def read(path):
     """The file's decisions, newest first, as (line number, marks, text)."""
     try:
         lines = Path(path).read_text(encoding="utf-8-sig", errors="replace").split("\n")
-    except FileNotFoundError:
-        return []
-    except OSError as error:  # said in place of the decisions: "none recorded" would be untrue
+    except OSError as error:
+        if isinstance(error, FileNotFoundError) and not os.path.islink(path):
+            return []
+        # Said in place of the decisions: "none recorded" would be untrue. A link that leads nowhere had some too.
         return [(0, (), f"{path} could not be read ({error.strerror}). Tell the owner: what it holds binds this work.")]
     found = []
     for number, line in enumerate(lines, 1):
@@ -126,6 +128,16 @@ def exists(root, name):
     return real.casefold() == name.casefold()
 
 
+def there(file):
+    """Whether a decisions file is there. One that cannot be looked at counts: read() says so."""
+    try:
+        return stat.S_ISREG(os.stat(file).st_mode)
+    except (FileNotFoundError, NotADirectoryError):
+        return os.path.islink(file)
+    except OSError:
+        return True
+
+
 def decision_files(folder, top):
     """[(place, decisions file, folder its marks count from)] of `folder` and the ones above it up
     to `top`, nearest first. The place is the folder in the main checkout. A linked working copy
@@ -134,7 +146,7 @@ def decision_files(folder, top):
     for root in chain[:chain.index(top) + 1] + around(top)[1:]:
         place = in_main_checkout(root)
         for file in (root / FILE, place / FILE):
-            if file.is_file():
+            if there(file):
                 found.setdefault(file, (place, root))
     return [(place, file, root) for file, (place, root) in found.items()]
 

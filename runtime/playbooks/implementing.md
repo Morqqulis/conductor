@@ -57,8 +57,8 @@ Do the named files/behaviors already exist? (Glob/Grep them — do not assume.)
 
 ## Step 3 — Cases, before the first edit
 Reviewers find most real defects here: a case nobody thought of, a place forgotten, a sentence
-wider than the code. Listed first they cost minutes; found later, a round. T2+: write the list
-(T1: run through it), strike what cannot happen, treat the rest as requirements:
+wider than the code. T2+: write the list (T1: run through it), strike what cannot happen, treat
+the rest as requirements:
 - nothing, one, very many; zero, negative, exactly the limit; wrong type, long text, other
   alphabets, odd paths;
 - it fails halfway, is repeated or interrupted; the other service is slow, down or answers anew;
@@ -92,13 +92,14 @@ input could not leak; a grep for one spelling (prefer the compiler, linter or ty
 and output, not only exit codes; fixtures must not touch real state.
 "No warnings / no errors / nothing left" needs the FULL output scanned, with the count shown.
 CI on the target platform exists -> use it before asking a person to test by hand.
+The project's full run takes minutes -> offer once, in the report, to make its independent parts
+run at the same time.
 
 ## Cleanup sweep — any delete, rename, or move (file, symbol, config key, DB object)
 Search the old name across code, configs, docs and deployed/generated copies. Complete
 only at zero unexplained hits; report the count, updating or explaining each remaining
 hit (including historical records). Name and resolve orphaned wiring: hooks/routes/DI/cron,
-caches/build outputs, DB objects and queries/migrations, env vars, docs. Report the sweep;
-deleting a thing without its wiring is incomplete.
+caches/build outputs, DB objects and queries/migrations, env vars, docs. Report the sweep.
 
 ## Library/API claims
 A claim about how a library, framework, or API behaves requires verification against CURRENT
@@ -107,8 +108,8 @@ not evidence. Unverifiable right now -> say "from memory, unverified" in place.
 
 ## Writing standard
 Write plans/specs for a zero-context reader. Inspect the diff for stubs, vague directives
-and deferred work; each is a defect. Separately map every requested requirement to its
-delivered location; an unmapped requirement is undelivered.
+and deferred work; each is a defect. Map every requested requirement to its delivered location;
+an unmapped requirement is undelivered.
 
 ## Degradation
 A required context file is unreadable or absent -> NEEDS_CONTEXT naming the exact path.

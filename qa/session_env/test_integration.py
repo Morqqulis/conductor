@@ -1,12 +1,13 @@
 """The guard as Claude Code meets it: through lessons-inject.sh, and against the original symptom."""
 import json
 import os
+import re
 import shutil
 import subprocess
 import time
 import unittest
 
-from guard_fixture import BASH, LESSONS_HOOK, GuardCase, codex_block, distinct_lines
+from guard_fixture import BASH, LESSONS_HOOK, ROOT, GuardCase, codex_block, distinct_lines
 
 
 class IntegrationTest(GuardCase):
@@ -71,12 +72,20 @@ class IntegrationTest(GuardCase):
         if not os.path.exists("/usr/bin/timeout") and os.name != "nt":
             self.skipTest("no GNU timeout at /usr/bin/timeout on this system")
         (self.home / "lessons.md").write_text("2026-10-29 | fixture | KEEP_RULE\n", encoding="utf-8")
-        hook = self.hooks_copy("sleep 30\n")
+        hook = self.hooks_copy(f"sleep {self.HANG}\n")
         started = time.monotonic()
         text = self.payload(script=hook)
-        self.assertLess(time.monotonic() - started, 9, "a hanging guard held the SessionStart hook")
+        self.assertLess(time.monotonic() - started, self.LIMIT, "a hanging guard held the SessionStart hook")
         self.assertTrue(text.startswith("OWNER DECISIONS"), text)
         self.assertIn("CONDUCTOR LESSONS.", text)
+
+    def test_what_the_start_waits_for_fits_into_the_time_that_claude_code_gives_it(self):
+        # Past its time the hook is cut off, and the session starts with neither decisions nor lessons. The
+        # numbers are compared, not a clock: a busy machine makes every clock late.
+        waits = [int(number) for number in re.findall(r'"\$timeout_cmd" (\d+)', LESSONS_HOOK.read_text(encoding="utf-8"))]
+        given = re.findall(r'"timeout": (\d+)', (ROOT / "tools/settings-json.py").read_text(encoding="utf-8"))
+        self.assertEqual(len(waits), 2, "a wait was added or taken away: count it in here")
+        self.assertLess(sum(waits), min(map(int, given)) - 1)
 
     def test_original_symptom_bash_c_truncation_is_gone_after_cleanup(self):
         self.write_env_file("sessionstart-hook-2.sh", codex_block() * 35)

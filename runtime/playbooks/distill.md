@@ -1,29 +1,30 @@
 # Distillation Procedure (inbox -> curated memory -> candidate rules)
 
-Trigger: "DISTILL DUE", or the user asks. A separate implement | T2 unit; named undo.
+Trigger: "DISTILL DUE", or the user asks. One command and a look at what it prints, before new
+feature work; then go on with the user's task in the same turn. Named undo: the kept batch.
 
-## Maintain memory — works without the source checkout
+## File the lessons — works without the source checkout
 
 The installed conductor home is the parent of this file's `playbooks` directory (normally
 `$CLAUDE_CONFIG_DIR/conductor`, default `~/.claude/conductor`). The inbox is `lessons.md`;
 the curated store is `lessons/` with `INDEX.md`. Respect a configured lesson-path override.
 
-1. Read the entire inbox and index; open relevant filed lessons. Group related incidents,
-   identify duplicates and distinguish specific lessons from candidates for general rules.
-2. Preserve a dated copy of the inbox and every curated file you will edit, outside those
-   files. Keep new captures from other sessions separate; never replace a newer inbox with
-   an older copy. Don't discard an inbox line before its full meaning is durably filed.
-3. File mechanically with the INSTALLED `memory/migrate-lessons.sh`, invoked through bash
-   by its absolute path. Pass `--ledger` with the resolved inbox path; use `--dry-run` first.
-   This keeps raw batch backups, preserves unparseable lines and rebuilds the full index.
-   In a source checkout the same utility is `tools/migrate-lessons.sh`.
-4. Read the output and exit status. Confirm each input lesson is in a curated file or
-   explicitly remains in the inbox, that prior entries remain indexed, and backup exists.
-   On failure preserve the `.processing-*` batch and report it for recovery; don't delete
-   it or claim the inbox is fully processed. New concurrent captures may remain for later.
-5. Consolidate duplicates with their source detail retained. Mark superseded lessons as
-   such instead of silently erasing their history; rebuild the index after curated edits
-   by running the utility again. Report filed/retained entries and the backup location.
+1. Run the INSTALLED `memory/migrate-lessons.sh` through bash by its absolute path, `--ledger`
+   with the inbox path when it is overridden (`--dry-run` only counts). In a source checkout the
+   same utility is `tools/migrate-lessons.sh`. It files every lesson as its own file, returns a
+   line it cannot parse to the inbox, keeps the whole batch as a backup, rebuilds the index and
+   names the filed lessons that repeat earlier ones.
+2. Filed + already filed + left in the inbox = the inbox count. Lines that arrived meanwhile stay
+   for next time. A line left for review: put it in the form `date | trigger | rule` and run the
+   utility again, else DISTILL DUE never ends. Cut short or failed -> run it again: it takes up
+   the `.processing-*` batch by itself. Never delete that batch, never put an older copy over a
+   newer inbox, don't claim the inbox processed; what a second run cannot finish, report.
+3. Look at the repeats it names; don't read the whole index to find more. A pair that says the
+   same: put `SUPERSEDED by <file>: ` after the `# ` of the older one's first line, keep its detail
+   (copy a filed lesson aside before you edit it), run the utility again. The same CAUSE for the
+   third time: a candidate for a rule, below.
+4. Report filed/left counts and the backup in one line. Notes about a filing never go into the
+   inbox: every session would read them.
 
 ## Graduate a rule — from THIS session, in the Conductor source checkout
 

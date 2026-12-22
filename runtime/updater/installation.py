@@ -204,10 +204,11 @@ def prepare(paths, source, revision, *, restore_missing=False, replace_modified=
         # release may change its shape (a new SessionStart source, a new event); verify()
         # audits with the NEW module after apply, so re-render with it here. Already-correct
         # settings stay byte-for-byte untouched.
-        from deployment import settings_module, settings_object
+        from deployment import drop_strays, settings_module, settings_object
         helper = settings_module(source)
         raw, mode = observed['settings']
         value = settings_object(raw)
+        strays = drop_strays(value, desired)
         try:
             stale = helper.audit(value, paths.runtime.as_posix(), 'bash', exact=True)
         except TypeError:  # an older source module (explicit --ref) has no exact audit
@@ -217,6 +218,7 @@ def prepare(paths, source, revision, *, restore_missing=False, replace_modified=
                 helper.install(value, paths.runtime.as_posix(), 'bash')
             except SystemExit as exc:
                 raise ValueError(str(exc)) from exc
+        if stale or strays:
             changes['settings'] = (encode(value), mode)
     for key, value in desired.items():
         current = observed.get(key, read(paths.target(key)))

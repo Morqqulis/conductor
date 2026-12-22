@@ -23,6 +23,15 @@ def settings_module(source):
     return module
 
 
+def drop_strays(value, desired):
+    """Take away the connections to scripts that the release being installed does not bring; how many.
+    An older one (explicit --ref) does not know their names: left in the settings, they would fail at
+    every edit and command, and its own removal would leave them. The program that runs now knows them."""
+    own = settings_module(Path(__file__).resolve().parents[2])
+    return own.strip(value, lambda hook: own.owns_hook(hook) and 'runtime/' + own.owned_script(
+        hook['command']).rsplit('/conductor/', 1)[-1] not in desired)
+
+
 def settings_object(raw):
     value = json.loads(raw, object_pairs_hook=unique_object) if raw is not None else {}
     if not isinstance(value, dict):
@@ -119,6 +128,7 @@ def prepare_install(paths, source, scopes, reply, skip_values, revision, replace
         value = settings_object(raw)
         before = encode(value)
         retire_settings(value, paths, observed)
+        drop_strays(value, desired)
         try:
             helper.install(value, paths.runtime.as_posix(), 'bash')
         except SystemExit as exc:

@@ -37,7 +37,11 @@ def payload(source, paths, scopes, reply, python=None):
     one its commands start: by default the one that runs now."""
     source, python = plain(source), python or sys.executable
     protocol, _ = read(source / 'runtime/updater/protocol.json')
-    if protocol is None or json.loads(protocol) != {'schema': 1}:
+    if protocol is None:
+        raise ValueError('nothing changed: that release is older than `conductor update`, and its installer '
+                         'would copy its files over the present ones without asking. To go back to it, run '
+                         '`conductor uninstall` first, then `bash install.sh` in a copy of its source')
+    if json.loads(protocol) != {'schema': 1}:
         raise ValueError('unsupported update protocol; use the documented installer for this release')
     result = {}
 

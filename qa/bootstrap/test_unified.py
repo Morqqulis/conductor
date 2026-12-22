@@ -205,6 +205,7 @@ class UnifiedTests(unittest.TestCase):
                 output = self.run_install(flag)
                 self.assertEqual(values.read_bytes(), mine)
                 self.assertIn('no longer manages it', output)
+                self.assertIn('move yours away and run the installer again', output)
                 state = self.state()
                 self.assertNotIn('values', state['scopes'])
                 self.assertNotIn('claude-values', state['files'])

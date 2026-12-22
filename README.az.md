@@ -193,13 +193,15 @@ Python quraşdırılmır və quraşdırıcı onu özünüz necə quraşdıracağ
 Rus, ingilis və ya Azərbaycan dilini seçin. Terminal yoxdursa, saxlanmış dil,
 o da yoxdursa rus dili istifadə olunur. PowerShell-də `-Language az` əlavə edin
 və ya konveyerin son `bash` əmrini `bash -s -- --language az` ilə əvəz edin.
+Kodlar: `ru` — rus dili, `en` — ingilis dili, `az` — Azərbaycan dili.
 `--ref vX.Y.Z` və ya tam commit (PowerShell: `-Ref`) versiyanı sabitləyir: yükləyicinin ikinci
 mərhələsi də, quraşdırılan fayllar da ondan götürülür. Yanlış dəyər yükləmədən əvvəl rədd edilir.
-Köhnə versiyaya qayıtmaq üçün `conductor update --ref vX.Y.Z` işlədin. `conductor-reviewer.md` faylını
-hələ tanımayan versiyanın (22 dekabr 2026-cı ildən əvvəlkilərin hamısı və həmin günün `35bc7e1`
-versiyası) quraşdırıcısı yeni versiyanın üzərinə qurulmur: `invalid managed runtime path` cavabını verir
-və heç nəyi dəyişmir.
-Kodlar: `ru` — rus dili, `en` — ingilis dili, `az` — Azərbaycan dili.
+
+Köhnə versiyaya qayıtmaq üçün (ən köhnəsi v2.2.0-dır) əvvəlcə `conductor update`, sonra
+`conductor update --ref vX.Y.Z` işlədin; adi `conductor update` yenidən irəli aparır. Köhnə versiyanın
+quraşdırıcısını yeni versiyanın üzərinə işə salmayın: əvvəlcə `conductor uninstall`, sonra həmin
+quraşdırıcı.
+
 Quraşdırıcı qlobal `~/.claude/CLAUDE.md` faylını dəyərlər faylı ilə əvəz edir (əvvəlki fayl
 snapshot-da saxlanılır); `--skip-global-md` (PowerShell: `-SkipGlobalMd`) şəxsi faylınızı
 saxlayır. `--skip-companions` (`-SkipCompanions`) Superpowers, RTK və Graphify quraşdırmır.
@@ -308,12 +310,11 @@ edir.
 Bu köməkçi növü bir fayldır: `~/.claude/agents/conductor-reviewer.md`; onu quraşdırmadan sonra
 başlanan söhbətlər görür. Lazım deyilsə, faylı silin: yeniləmələr onu qaytarmır, yoxlamanı isə adi
 köməkçi edir. Onu təkrar quraşdırma qaytarır, bir də bu faylı olmayan versiyaya qayıtdıqdan sonrakı
-yeniləmə. Faylı dəyişsəniz, növbəti yeniləmə dayanır, Conductor-un hər faylında olduğu kimi, tam yolu
-və əmri göstərir. `agents` qovluğu başqa yerə keçiddirsə, Conductor ora heç nə yazmır. Bu faylı
-tanımayan versiya (22 dekabr 2026-cı ildən əvvəlkilərin hamısı və həmin günün `35bc7e1` versiyası;
-sizinkini `conductor status` göstərir) onu özü quraşdırmır: belə versiyadan yeniləyəndən sonra
-`conductor update` əmrini bir dəfə də işə salın; bunu `conductor doctor` da xatırladır. Bulud
-sessiyalarında fayl bulud quraşdırma skriptini yenidən işlədəndə görünür.
+yeniləmələr. Faylı dəyişsəniz, növbəti yeniləmə dayanır, Conductor-un hər faylında olduğu kimi, tam yolu
+və nəyi işə salmaq lazım olduğunu göstərir. `agents` qovluğu başqa yerə keçiddirsə, Conductor ora heç nə
+yazmır. Bu faylı tanımayan köhnə versiya onu özü quraşdırmır: belə versiyadan yeniləyəndən sonra
+`conductor update` əmrini bir dəfə də işə salın; bunun nə vaxt lazım olduğunu `conductor doctor` deyir.
+Bulud sessiyalarında fayl bulud quraşdırma skriptini yenidən işlədəndə görünür.
 
 **Məsləhətçi.** Claude Code ayarlarında məsləhətçini açmaq olar (`advisorModel`): daha güclü, adətən
 əsas modeldən baha olan və hər çağırışda bütün söhbəti yenidən oxuyan model. Claude Code köməkçidən

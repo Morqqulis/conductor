@@ -188,6 +188,40 @@ class InstallationTests(unittest.TestCase):
         self.assertNotIn('reviewer', json.loads(self.paths.target('state').read_bytes())['files'],
                          'the earlier version does not read a record with a key it does not know')
 
+    def test_the_way_back_leaves_no_connection_to_a_script_the_older_release_lacks(self):
+        """Such a connection fails at every edit and command, and the older release's own uninstall, which
+        does not know the name, leaves it in the settings for good."""
+        self.install(['claude'])
+        mine = {'matcher': 'Bash', 'hooks': [{'type': 'command', 'command': 'personal-tool'}]}
+        settings = json.loads(self.paths.target('settings').read_bytes())
+        settings['hooks']['PreToolUse'].append(mine)
+        self.paths.target('settings').write_text(json.dumps(settings), encoding='utf-8')
+        helper = self.source / 'tools/settings-json.py'  # what `--ref v2.2.0` brings
+        text = helper.read_text(encoding='utf-8')
+        for line in ('    r"hooks/(?:pre-edit-snapshot|post-edit-check|commit-guard)\\.sh|"\n',
+                     '    add("PreToolUse", {"matcher": EDIT_MATCHER, "hooks": [cmd("pre-edit-snapshot.sh")]})\n',
+                     '    add("PreToolUse", {"matcher": "Bash", "hooks": [cmd("commit-guard.sh")]})\n',
+                     '        ("PreToolUse", {"matcher": EDIT_MATCHER, "hooks": [cmd("pre-edit-snapshot.sh")]}, True),\n',
+                     '        ("PreToolUse", {"matcher": "Bash", "hooks": [cmd("commit-guard.sh")]}, True),\n'):
+            self.assertIn(line, text)
+            text = text.replace(line, '')
+        helper.write_text(text, encoding='utf-8')
+        for name in ('pre-edit-snapshot.sh', 'commit-guard.sh'):
+            (self.source / 'runtime/hooks' / name).unlink()
+        setup = importlib.import_module('deployment')
+        for way, go in {
+                'conductor update': lambda: self.api.apply_update(
+                    self.paths, self.api.prepare(self.paths, self.source, 'a' * 40)),
+                'conductor install': lambda: setup.apply_install(self.paths, setup.prepare_install(
+                    self.paths, self.source, ['claude'], 'Russian', True, 'a' * 40), ['claude'])}.items():
+            with self.subTest(way=way):
+                backup = go()
+                hooks = json.loads(self.paths.target('settings').read_bytes())['hooks']
+                self.assertEqual(hooks['PreToolUse'], [mine])
+                self.assertEqual({**hooks, 'PreToolUse': 0}, {**settings['hooks'], 'PreToolUse': 0}, 'the rest stays')
+                self.api.rollback(self.paths, backup)
+                self.assertEqual(json.loads(self.paths.target('settings').read_bytes()), settings)
+
     def test_a_deleted_reviewer_stays_away_until_the_installer_runs_again(self):
         # Deleting the file is the way to do without it; every later update refused to go on.
         self.install(['claude'])
@@ -294,6 +328,16 @@ class InstallationTests(unittest.TestCase):
         (self.source / 'runtime/updater/protocol.json').write_text('{"schema":99}')
         with self.assertRaisesRegex(ValueError, 'protocol'):
             self.api.prepare(self.paths, self.source, 'd' * 40)
+
+    def test_a_release_older_than_the_updater_is_refused_with_the_order_that_works(self):
+        """Such a release's own installer copies over what is there without a word: to name it alone leads
+        to two releases mixed."""
+        self.install(['global'])
+        before = self.paths.target('codex').read_bytes()
+        (self.source / 'runtime/updater/protocol.json').unlink()
+        with self.assertRaisesRegex(ValueError, 'conductor uninstall.*bash install.sh'):
+            self.api.prepare(self.paths, self.source, 'd' * 40)
+        self.assertEqual(self.paths.target('codex').read_bytes(), before)
 
     def test_a_language_saved_as_a_short_code_still_gives_full_names_in_the_rules(self):
         self.install(['global'])

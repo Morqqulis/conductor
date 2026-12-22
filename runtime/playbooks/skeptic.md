@@ -13,7 +13,7 @@ branch, when the piece
 - or is outward text with facts about the system (a letter, a guide): the reviewer gets only that
   text and the code, never your conclusions.
 A reviewer policy the owner recorded replaces this list; several reviewers only at their request.
-Anything smaller and safe: your own gate is the proof, a reviewer would only re-derive it.
+Anything smaller and safe: your own gate is the proof.
 Before dispatching, go through the case list of implementing.md Step 3 against the final diff and
 repair what you find: a reviewer's round is for what you cannot see, not for what you skipped.
 The tree under review stands still during the round; a commit in a worktree of its own lets other
@@ -21,18 +21,18 @@ work go on elsewhere. The round comes before the push; a change that went out wi
 now, and the owner hears that.
 
 ## Dispatch
-Helper type `conductor-reviewer`: shell and files only, and the review protocol is its own text, so
-it starts with a fraction of a general helper's context. The prompt is verbatim, fill the <> slots;
-<report-file> lies OUTSIDE the repo tree:
+Helper type `conductor-reviewer`: shell and files only, the protocol is its own text; far lighter
+than a general one. The prompt is verbatim, fill the slots; <report-file> is OUTSIDE the repo:
 ```
 The owner asked, word for word: <every message that shapes this task, quoted>
 Changed: <diff command or paths>. How to run it: <command, test data>. The author claims: <lines>.
 Cases and places the author listed: <the list>.
-Leave alone: <limits, recorded decisions that bear on it>.
+Leave alone: <bounds, recorded decisions on it>.
+Stop at: <15 calls for a text or small safe piece, else no limit>. The full test run is mine.
 Report file: <report-file>
 Conductor preset: review|<tier>
 ```
-The proof needs a browser or a connected service, or there is no such type -> a general helper with
+The proof needs a browser or a connected service, or the type is missing -> a general helper with
 the same prompt, opening with "First read <module base>/snippets/reviewer.md and work by it."
 
 ## After the report (the author's side)

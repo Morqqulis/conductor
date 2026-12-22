@@ -192,12 +192,14 @@ installer explains how to install it yourself.
 Choose Russian, English or Azerbaijani. Without a terminal it keeps the saved language,
 or defaults to Russian. Set it explicitly with `-Language en` in PowerShell or replace
 the pipeline's final `bash` with `bash -s -- --language en`.
+Codes: `ru` for Russian, `en` for English, `az` for Azerbaijani.
 `--ref vX.Y.Z` or a full commit (PowerShell: `-Ref`) pins the version: both the second-stage
 bootstrap and the installed files come from it. An invalid value is refused before any download.
-To go back to an older version, run `conductor update --ref vX.Y.Z`. The installer of a version that
-does not know the file `conductor-reviewer.md` yet (every one before 22 December 2026, and `35bc7e1` of
-that day) does not go over a newer one: it answers `invalid managed runtime path` and changes nothing.
-Codes: `ru` for Russian, `en` for English, `az` for Azerbaijani.
+
+To go back to an older version (v2.2.0 is the oldest), run `conductor update` first, then
+`conductor update --ref vX.Y.Z`; a plain `conductor update` brings you forward again. Do not run an older
+version's installer over a newer one: run `conductor uninstall` first, then that installer.
+
 The installer replaces the global `~/.claude/CLAUDE.md` with the values file (the previous
 one is kept in a snapshot); `--skip-global-md` (PowerShell: `-SkipGlobalMd`) keeps your
 personal file. `--skip-companions` (`-SkipCompanions`) installs no Superpowers, RTK or Graphify.
@@ -302,13 +304,12 @@ general helper does it by the same rules.
 
 This helper type is one file, `~/.claude/agents/conductor-reviewer.md`; conversations started after
 the installation see it. If you do not want it, delete the file: updates do not bring it back, and a
-general helper reviews. Installing again does bring it back, and so does an update after you went back
-to a version without this file. If you change the file, the next update stops and names its full path
-and the command, as with any file of Conductor. If the `agents` folder is a link to another place,
-Conductor writes nothing there. A version that does not know this file (every one before 22 December
-2026, and `35bc7e1` of that day; `conductor status` shows yours) cannot install it: after an update from
-such a version run `conductor update` once more; `conductor doctor` reminds you of it. In cloud sessions
-the file appears when the cloud runs the setup script again.
+general helper reviews. Installing again does bring it back, and so do updates after you went back to a
+version without this file. If you change the file, the next update stops and names its full path and
+what to run, as with any file of Conductor. If the `agents` folder is a link to another place, Conductor
+writes nothing there. An older version that does not know this file cannot install it: after an update
+from one run `conductor update` once more; `conductor doctor` tells you when that is needed. In cloud
+sessions the file appears when the cloud runs the setup script again.
 
 **Advisor.** Claude Code's settings can switch on an advisor (`advisorModel`): a stronger model,
 usually dearer than the main one, that re-reads the whole conversation at every call. Claude Code

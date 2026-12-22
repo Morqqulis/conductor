@@ -186,7 +186,8 @@ def main(argv=None):
                         print(f'Settings came from another location ({changes.moved_from}); '
                               f'hooks re-registered for {paths.runtime.as_posix()}')
                     for key in changes.released:
-                        print(f'Kept your changed {paths.target(key)} as it is; Conductor no longer manages it.')
+                        print(f'Kept your changed {paths.target(key)} as it is; Conductor no longer manages it. '
+                              "To get Conductor's own back, move yours away and run the installer again.")
                     print('Restart agent sessions. Cursor: paste the prepared rule if used.')
                     if 'global' in changes.scopes:
                         print(f'Cursor rule: {paths.target("cursor")}')

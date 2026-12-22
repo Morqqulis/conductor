@@ -12,8 +12,14 @@ from payload import payload
 from transaction import LIMIT, Transaction, digest, plain, read
 
 SOURCE = Path(__file__).resolve().parents[2]
-OUTSIDE = ('launcher', 'launcher.cmd', 'codex', 'antigravity')  # installed outside the Conductor folder
-MARKS = (b'CONDUCTOR-CLI-v1', b'# Conductor Core')  # a file to name; no proof of who wrote the rest of it
+OUTSIDE = ('launcher', 'launcher.cmd', 'codex', 'antigravity', 'reviewer')  # installed outside the Conductor folder
+MARKS = (b'CONDUCTOR-CLI-v1', b'# Conductor Core',
+         b'name: conductor-reviewer')  # a file to name; no proof of who wrote the rest of it
+# Why a file stays, said beside its name.
+LINKED = 'a link leads to a place of your own, and Conductor never writes through one'
+CHANGED = 'another version of Conductor wrote it, or you changed it'
+UNPROVEN = 'nothing proves which installation it belongs to: another Conductor may be using it'
+DEAD_HOOKS = f'{LINKED}; the hooks of the deleted folder in it start nothing any more'
 PROGRAMS = ('core.md', 'subagent-contract.md', 'hooks', 'playbooks', 'snippets', 'evidence', 'memory',
             'updater', 'adapters')
 
@@ -51,20 +57,29 @@ def look(path, unread):
         return None, 0o644, False
 
 
-def python_of(launcher):
-    """The Python that an installed command starts; it need not be the one that runs now."""
-    line = re.search(rb'^exec (.+)$', launcher or b'', re.M)
-    try:
-        return shlex.split(line[1].decode('utf-8'))[0] if line else None
-    except (IndexError, ValueError):  # not a line that we wrote
-        return None
+def python_of(paths, launcher, command, codex):
+    """The Python that the installation names in its command, in the Windows form of that command, or
+    in the lesson search it gives Codex. It need not be the one that runs now."""
+    link = re.search(rb'launch[\\/]([a-f0-9]{64}\.cmd)"', command or b'')  # conductor.cmd only leads there
+    runner = look(paths.backups.parent / 'launch' / link[1].decode(), [])[0] if link else None
+    for text, line in ((launcher, rb'^exec (.+)$'), (runner, rb'^("[^"\r\n]+") '),
+                       (codex, rb'^`(.+ -B .+/memory/recall\.py["\']? .+)`$')):
+        found = re.search(line, text or b'', re.M)
+        try:
+            if found:
+                python = found[1].decode('utf-8')
+                return python[1:-1].replace('%%', '%') if text is runner else shlex.split(python)[0]
+        except (IndexError, ValueError):  # not a line that we wrote
+            continue
+    return None
 
 
 def plan_outside(paths, changes):
     """The installation's folder was deleted by hand, its record with it: what it had put elsewhere
     goes when it is provably untouched, and is named in `changes.left` when it is not."""
     current = {key: look(paths.named(key), changes.unread) for key in OUTSIDE}
-    python, installed = python_of(current['launcher'][0]), {}
+    python = python_of(paths, *(current[key][0] for key in ('launcher', 'launcher.cmd', 'codex')))
+    installed = {}
 
     def untouched(key):
         """Whether the file is byte for byte what this source installs, in the language it names."""
@@ -78,9 +93,9 @@ def plan_outside(paths, changes):
                 installed[reply] = {}
         return data is not None and installed[reply].get(key, (None,))[0] == data
 
-    # The command and the Codex rules name the very folder they belong to. Without that proof the
-    # files beside them may be in use by a living installation in another folder.
-    ours = untouched('launcher') or untouched('codex')
+    # The command, in both forms, and the Codex rules name the very folder they belong to. Without that
+    # proof the files beside them may be in use by a living installation in another folder.
+    ours = any(map(untouched, ('launcher', 'launcher.cmd', 'codex')))
     for key, (data, mode, free) in current.items():
         if data is None:
             continue
@@ -88,7 +103,7 @@ def plan_outside(paths, changes):
             changes.expected[key] = (data, mode)
             changes[key] = (None, 0o644)
         elif any(mark in data for mark in MARKS):
-            changes.left.append(paths.named(key))
+            changes.left.append((paths.named(key), LINKED if not free else CHANGED if ours else UNPROVEN))
 
 
 def prepare_removal(paths, *, keep_lessons=True):
@@ -105,6 +120,9 @@ def prepare_removal(paths, *, keep_lessons=True):
         if programs_in(paths.runtime):
             raise ValueError('installation is not registered; unknown files preserved. Use the matching installer/source to recover registration first')
         plan_outside(paths, changes)
+    elif 'reviewer' not in state['files'] and MARKS[-1] in (look(paths.named('reviewer'), changes.unread)[0] or b''):
+        # Its folder was moved behind a link since (load_state let it go), or another computer shares it.
+        changes.left.append((paths.named('reviewer'), LINKED if paths.linked('reviewer') else UNPROVEN))
     for key, entry in state['files'].items():
         current = read(paths.target(key))
         observed[key] = current
@@ -141,9 +159,11 @@ def prepare_removal(paths, *, keep_lessons=True):
         if key == 'antigravity-settings' and isinstance(gate, dict) and ours(gate):
             del value['conductor-commit-gate']
             changed += 1
-        if changed:
-            observed[key] = (raw, mode) if free else read(file)  # refuses a link by name
+        if changed and free:
+            observed[key] = (raw, mode)
             changes[key] = (encode(value), mode)
+        elif changed:
+            changes.left.append((file, DEAD_HOOKS))
     if not keep_lessons:
         keys = ['lesson-inbox']
         store = plain(paths.runtime / 'lessons')

@@ -26,9 +26,11 @@ while [ $# -gt 0 ]; do
 done
 winpath() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else printf '%s' "$1"; fi; }
 PYTHON=''
-for candidate in "${CONDUCTOR_PYTHON:-}" python3 python; do
+# `py`: all there is after an installation from python.org without "Add to PATH". The setting keeps
+# the newer `py` and `python` from downloading a Python where there is none.
+for candidate in "${CONDUCTOR_PYTHON:-}" python3 python py; do
     [ -n "$candidate" ] || continue
-    if command -v "$candidate" >/dev/null 2>&1 && "$candidate" -c 'import sys; sys.exit(sys.version_info < (3,10))' >/dev/null 2>&1; then
+    if command -v "$candidate" >/dev/null 2>&1 && PYTHON_MANAGER_AUTOMATIC_INSTALL=false "$candidate" -c 'import sys; sys.exit(sys.version_info < (3,10))' >/dev/null 2>&1; then
         PYTHON="$candidate"; break
     fi
 done

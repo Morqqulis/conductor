@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 class RemovalTests(unittest.TestCase):
     setUp = fixtures.InstallationTests.setUp
     install = fixtures.InstallationTests.install
+    link = fixtures.InstallationTests.link
 
     def remove(self, *flags, code=0, cmd=False, standalone=False):
         env = dict(os.environ, HOME=str(self.paths.profile), USERPROFILE=str(self.paths.profile),
@@ -47,8 +48,11 @@ class RemovalTests(unittest.TestCase):
     def test_uninstall_without_checkout_keeps_private_data_by_default(self):
         self.install(['claude', 'global', 'values'])
         private = self.private()
+        other_agent = self.paths.config / 'agents/of-the-user.md'
+        other_agent.write_bytes(b'my own agent')
         self.source.rename(self.root / 'unavailable-source')
         self.remove()
+        self.assertEqual([file.name for file in other_agent.parent.iterdir()], [other_agent.name])
         self.assertFalse(self.paths.target('launcher').exists())
         self.assertFalse(self.paths.target('state').exists())
         self.assertFalse(self.paths.target('codex').exists())
@@ -233,7 +237,7 @@ class RemovalTests(unittest.TestCase):
         self.assertTrue(self.paths.target('launcher').exists())
         said = self.leftover()
         self.assertNotIn('conductor/hooks', settings.read_text(encoding='utf-8'))
-        for key in ('launcher', 'launcher.cmd', 'codex'):
+        for key in ('launcher', 'launcher.cmd', 'codex', 'reviewer'):
             self.assertFalse(self.paths.target(key).exists(), key)
         self.assertIn(b'My own rule', mine.read_bytes())
         self.assertTrue(self.paths.target('claude-values').is_file())
@@ -247,18 +251,17 @@ class RemovalTests(unittest.TestCase):
         self.assertIn(str(mine), again)
 
     def test_it_is_removed_to_the_end_whatever_python_installed_it_and_without_the_command(self):
-        outside = ('launcher', 'launcher.cmd', 'codex', 'antigravity')
-        for case in ('another python', 'the command was deleted too'):
-            with self.subTest(case):
+        outside = ('launcher', 'launcher.cmd', 'codex', 'antigravity', 'reviewer')
+        for python, command in (('old python/python', True), ('', False), ('old python/python', False)):
+            with self.subTest(python=python or 'the same', command=command):
                 self.paths.runtime.mkdir(parents=True, exist_ok=True)
                 self.install(['claude', 'global'])
-                if case == 'another python':  # updated since, or a virtual environment is active now
-                    with patch.object(sys, 'executable', str(self.root / 'old python/python')):
+                if python:  # updated since, or a virtual environment is active now
+                    with patch.object(sys, 'executable', str(self.root / python)):
                         files = self.api.payload(self.source, self.paths, ['claude', 'global'], 'Russian')
-                    for key, (data, mode) in files.items():
-                        if key.startswith('launch'):
-                            self.api.write(self.paths.target(key), data, mode)
-                else:
+                    for key in set(outside) & set(files):
+                        self.api.write(self.paths.target(key), *files[key])
+                if not command:
                     for key in outside[:2]:
                         self.paths.target(key).unlink(missing_ok=True)
                 shutil.rmtree(self.paths.runtime)
@@ -266,15 +269,41 @@ class RemovalTests(unittest.TestCase):
                 self.assertEqual([key for key in outside if self.paths.target(key).exists()], [], said)
                 self.assertIn('What was left of Conductor is removed', said)
 
+    @unittest.skipUnless(os.name == 'nt', 'only Windows has the second command file')
+    def test_the_windows_command_alone_proves_whose_the_rest_is(self):
+        self.install(['claude', 'global'])
+        with patch.object(sys, 'executable', str(self.root / 'old python 100%/python')):
+            files = self.api.payload(self.source, self.paths, ['claude', 'global'], 'Russian')
+        for key in files:
+            if key in ('launcher.cmd', 'codex') or key.startswith('launch/'):
+                self.api.write(self.paths.target(key), *files[key])
+        for key in ('launcher', 'codex'):
+            self.paths.target(key).unlink()
+        shutil.rmtree(self.paths.runtime)
+        said = self.leftover()
+        self.assertIn('What was left of Conductor is removed', said)
+        self.assertEqual([key for key in ('launcher.cmd', 'antigravity', 'reviewer') if self.paths.target(key).exists()], [])
+
+    def test_what_nothing_proves_to_be_ours_is_named_with_the_true_reason(self):
+        self.install(['claude', 'global'])
+        for key in ('launcher', 'launcher.cmd', 'codex'):
+            self.paths.target(key).unlink(missing_ok=True)
+        shutil.rmtree(self.paths.runtime)
+        said = self.leftover()
+        self.assertIn(str(self.paths.target('antigravity')), said)
+        self.assertIn('nothing proves', said.lower())
+
     def test_rules_of_another_version_are_named_with_the_true_reason(self):
         self.install(['claude', 'global'])
         shutil.rmtree(self.paths.runtime)
         for key in ('codex', 'antigravity'):
             rules = self.paths.target(key)
             rules.write_bytes(rules.read_bytes().replace(b'## Iron laws', b'## Iron laws of an earlier version'))
+        reviewer = self.paths.target('reviewer')
+        reviewer.write_bytes(reviewer.read_bytes() + b'A rule of an earlier version.\n')
         said = self.leftover()
         self.assertFalse(self.paths.target('launcher').exists())
-        for key in ('codex', 'antigravity'):
+        for key in ('codex', 'antigravity', 'reviewer'):
             self.assertIn(str(self.paths.target(key)), said)
         self.assertIn('another version', said.lower())
         self.assertNotIn('this installation wrote', said, 'it was this very installation that wrote them')
@@ -360,6 +389,29 @@ class RemovalTests(unittest.TestCase):
         self.paths.target('settings').write_bytes(b'// conductor/hooks\n{')
         self.assertIn(str(self.paths.target('settings')), self.leftover(code=1), 'the message names the file')
 
+    def test_an_agents_folder_moved_and_linked_since_the_installation_is_named(self):
+        self.install(['claude', 'global'])
+        agents, moved = self.paths.config / 'agents', self.root / 'my own files'
+        agents.rename(moved)
+        self.link(agents, moved)
+        said = self.remove().stdout
+        self.assertIn('Conductor removed.', said)
+        self.assertIn(f"  {agents / 'conductor-reviewer.md'}\n", said, 'left where its owner keeps it, and named')
+        self.assertIn('a link', said)
+        self.assertTrue((moved / 'conductor-reviewer.md').is_file())
+
+    def test_a_reviewer_that_another_computer_put_there_is_named(self):
+        # ~/.claude/agents may be one folder on two computers, and the other one uses the file.
+        self.install(['claude', 'global'])
+        state = self.api.load_state(self.paths)
+        del state['files']['reviewer']
+        self.paths.target('state').write_bytes(self.api.encode(state))
+        said = self.remove().stdout
+        self.assertIn('Conductor removed.', said)
+        self.assertIn(f"  {self.paths.target('reviewer')}\n", said)
+        self.assertIn('nothing proves', said)
+        self.assertTrue(self.paths.target('reviewer').is_file())
+
     @unittest.skipIf(os.name == 'nt', 'links need special rights on Windows')
     def test_files_kept_elsewhere_and_linked_do_not_stop_a_removal(self):
         elsewhere = self.root / 'dotfiles'
@@ -377,9 +429,14 @@ class RemovalTests(unittest.TestCase):
         self.assertIn(f"  {self.paths.named('codex')}\n", said, 'named, not touched')
         (elsewhere / 'settings').write_bytes(json.dumps({'hooks': {'Stop': [{'hooks': [{
             'type': 'command', 'command': f'bash "{self.paths.runtime.as_posix()}/hooks/user-prompt.sh"'}]}]}}).encode())
-        said = self.leftover(code=1)
-        self.assertIn('linked path refused', said)
-        self.assertIn(str(self.paths.named('settings')), said)
+        before = (elsewhere / 'settings').read_bytes()
+        (elsewhere / 'cursor-settings').write_bytes(before)
+        self.paths.named('cursor-settings').unlink()
+        self.paths.named('cursor-settings').write_bytes(before)
+        said = self.leftover()
+        self.assertEqual((elsewhere / 'settings').read_bytes(), before, 'named, not touched')
+        self.assertRegex(said, f"  {self.paths.named('settings')}\n.*link.*hooks")
+        self.assertNotIn(b'hooks/user-prompt.sh', self.paths.named('cursor-settings').read_bytes(), 'the rest went')
 
     @unittest.skipUnless(os.name == 'nt', 'Windows cmd self-removal')
     def test_cmd_self_removal_preserves_exit(self):

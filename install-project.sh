@@ -62,8 +62,9 @@ else
 fi
 
 PYTHON=''
-for candidate in python3 python; do
-    if command -v "$candidate" >/dev/null 2>&1 && "$candidate" -c 'import json' >/dev/null 2>&1; then
+# `py` and the setting: see install.sh.
+for candidate in python3 python py; do
+    if command -v "$candidate" >/dev/null 2>&1 && PYTHON_MANAGER_AUTOMATIC_INSTALL=false "$candidate" -c 'import json' >/dev/null 2>&1; then
         PYTHON="$candidate"; break
     fi
 done

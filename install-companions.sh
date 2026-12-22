@@ -49,11 +49,11 @@ shell_path() {
 }
 find_python() {
     local candidate
-    local -a candidates=(python3 python)
+    local -a candidates=(python3 python py)  # `py` and the setting below: see install.sh
     [ -z "${CONDUCTOR_PYTHON:-}" ] || candidates=("$CONDUCTOR_PYTHON")
     for candidate in "${candidates[@]}"; do
         candidate="$(shell_path "$candidate")"
-        if "$candidate" -c 'import sys; sys.exit(sys.version_info < (3, 10))' >/dev/null 2>&1; then
+        if PYTHON_MANAGER_AUTOMATIC_INSTALL=false "$candidate" -c 'import sys; sys.exit(sys.version_info < (3, 10))' >/dev/null 2>&1; then
             PYTHON="$candidate"; return 0
         fi
     done
@@ -83,14 +83,14 @@ superpowers_state() {
             id = state = ""; statuses = 0
         }
         { sub(/\r$/, ""); sub(/[[:space:]]+$/, "") }
-        /^Installed plugins:$/ { header++; next }
+        /^Installed plugins:$/ { header++; elsewhere = 0; next }
         /^No plugins installed\. Use `claude plugin install` to install a plugin\.$/ {
             empty++; next
         }
-        # Two observed headings: "Synced from claude.ai:" and "Synced from claude.ai - sync
-        # is off in this shell; ...:". Both open the section that ends the local list.
-        /^Synced from claude\.ai[ :]/ { finish(); synced = 1 }
-        synced { next }
+        # What the account syncs ("Synced from claude.ai:" or "Synced from claude.ai - sync is
+        # off in this shell; ...:") and what Claude Code brings itself are not installed here.
+        /^(Synced from claude\.ai[ :]|Built-in plugins:$)/ { finish(); elsewhere = others = 1 }
+        elsewhere { next }
         /^[[:space:]]*$/ { finish(); next }
         # The record marker depends on where Claude Code runs: ">" in a Windows console, a
         # multi-byte arrow under Git Bash. Like the Status glyph, any non-alphanumeric
@@ -117,11 +117,10 @@ superpowers_state() {
                 exit 1
             }
             # Three complete shapes: installed plugins, the explicit "none installed" line,
-            # or - on a computer with no local plugins whose account syncs some from
-            # claude.ai - the synced section alone. Synced plugins are not local installs.
+            # or - on a computer with no local plugins - the sections of the others alone.
             if (!((header == 1 && records > 0 && !empty) ||
                   (empty == 1 && !header && !records) ||
-                  (synced && !header && !records && !empty))) {
+                  (others && !header && !records && !empty))) {
                 printf "incomplete list: %d header(s), %d plugin record(s), %d lines\n", header, records, NR > "/dev/stderr"
                 exit 1
             }

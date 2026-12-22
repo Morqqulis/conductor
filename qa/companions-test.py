@@ -86,7 +86,7 @@ class CompanionsTest(unittest.TestCase):
                        'if [ "${0##*/} $*" = "graphify --help" ]; then echo "graphify fixture"; exit 0; fi\n'
                        'printf "%s %s\\n" "$0" "$*" >> "$COMPANIONS_FIXTURE/blocked"\n'
                        'echo "fixture: forbidden external mutation" >&2\nexit 97\n')
-            for tool in ("rtk", "graphify", "cargo", "uv", "pip", "pip3", "curl", "git", "npm", "npx", "python3", "python"):
+            for tool in ("rtk", "graphify", "cargo", "uv", "pip", "pip3", "curl", "git", "npm", "npx", "python3", "python", "py"):
                 (bin_dir / tool).write_text(blocked, encoding="utf-8", newline="\n")
             for script in bin_dir.iterdir():
                 script.chmod(0o755)
@@ -172,6 +172,22 @@ class CompanionsTest(unittest.TestCase):
                 line, calls, output = self.run_installer([heading + body], {INSTALL: (0, "installed")})
                 self.assertEqual(line, "OK installed (claude-plugins-official)", output)
                 self.assertEqual(calls, [LIST, INSTALL], output)
+
+    def test_the_section_of_built_in_plugins_is_not_what_the_user_installed(self):
+        # Claude Code 2.1.354 lists its own plugins too: last, and alone on a computer without any other.
+        built_in = "Built-in plugins:\n\n  > cc-plugin-privacy@builtin\n    Status: √ enabled\n\n"
+        synced = "Synced from claude.ai:\n\n  > superpowers@synced\n    Status: √ loaded\n\n"
+        for listing in (built_in, synced + built_in):
+            with self.subTest(listing=listing):
+                line, calls, output = self.run_installer([listing], {INSTALL: (0, "installed")})
+                self.assertEqual(line, "OK installed (claude-plugins-official)", output)
+                self.assertEqual(calls, [LIST, INSTALL], output)
+        mine = HEADER + record("codex@openai-codex") + record(state="disabled")
+        for listing in (mine + built_in, mine + synced + built_in, built_in + mine):
+            with self.subTest(listing=listing):
+                line, calls, output = self.run_installer([listing], {ENABLE: (0, "enabled")})
+                self.assertEqual(line, f"OK enabled ({OFFICIAL})", output)
+        self.assert_failure(["garbage\n" + built_in])
 
     def test_record_marker_and_status_glyphs_vary_with_the_terminal(self):
         # Under Git Bash on Windows the list arrives with a multi-byte arrow instead of ">"

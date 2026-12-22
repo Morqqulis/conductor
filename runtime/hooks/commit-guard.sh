@@ -18,11 +18,16 @@ case "$payload" in
     *git*commit*|*git*push*) ;;
     *) exit 0 ;;
 esac
-GUARD="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/commit_guard.py"
+# C:/x, not /c/x (Git Bash's own `pwd -W`): it hands a path with a ' ; ~ or [ in it to Python as it is.
+GUARD="$(cd "$(dirname "${BASH_SOURCE[0]}")" && { pwd -W 2>/dev/null || pwd; })/commit_guard.py"
 [ -f "$GUARD" ] || exit 0
-# python3 first; on Windows python3 is often the Store stub, which exits non-zero untried.
-for c in python3 python; do
-    command -v "$c" >/dev/null 2>&1 || continue
-    printf '%s' "$payload" | "$c" -B "$GUARD" 2>/dev/null && exit 0
+# python3 first; on Windows python3 is often the Store stub, which exits non-zero untried, and a
+# Python installed without "Add to PATH" answers to `py` alone. The setting keeps the newer `py`
+# and `python` from downloading a Python of their own where there is none.
+export PYTHON_MANAGER_AUTOMATIC_INSTALL=false
+for c in python3 python 'py -3'; do
+    command -v "${c%% *}" >/dev/null 2>&1 || continue
+    # shellcheck disable=SC2086 # `py -3` is two words
+    printf '%s' "$payload" | $c -B "$GUARD" 2>/dev/null && exit 0
 done
 exit 0

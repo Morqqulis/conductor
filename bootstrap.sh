@@ -6,9 +6,11 @@ set -uo pipefail
 conductor_bootstrap() (
     set -e
     python_cmd=''
-    for candidate in "${CONDUCTOR_PYTHON:-}" python3 python; do
+    # `py`: all there is after an installation from python.org without "Add to PATH". The setting keeps
+    # the newer `py` and `python` from downloading a Python where there is none.
+    for candidate in "${CONDUCTOR_PYTHON:-}" python3 python py; do
         [ -n "$candidate" ] || continue
-        if "$candidate" -c 'import sys; sys.exit(sys.version_info < (3, 10))' >/dev/null 2>&1; then
+        if PYTHON_MANAGER_AUTOMATIC_INSTALL=false "$candidate" -c 'import sys; sys.exit(sys.version_info < (3, 10))' >/dev/null 2>&1; then
             python_cmd="$candidate"; break
         fi
     done

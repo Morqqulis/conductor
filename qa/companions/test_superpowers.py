@@ -27,7 +27,7 @@ class SuperpowersTests(unittest.TestCase):
                 f"  printf '%s\\n' 'Installed plugins:' '  > superpowers@test' '    Status: {state}'\n"
                 'fi\n', encoding='utf-8', newline='\n')
             executable.chmod(0o755)
-            for name in ('python', 'python3', 'rtk', 'graphify'):
+            for name in ('python', 'python3', 'py', 'rtk', 'graphify'):
                 p = folder / name
                 p.write_text('#!/bin/bash\necho unexpected >> "$HOME/forbidden"\nexit 97\n', newline='\n')
                 p.chmod(0o755)

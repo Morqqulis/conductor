@@ -27,6 +27,10 @@ Second duty (identity_verdict below): a `git commit` that would name an AI as it
 co-author is refused too - the commit belongs to the person the session works for. Turn
 that part alone off with CONDUCTOR_COMMIT_IDENTITY=0.
 
+Third duty (review_reminder.py): next to a large push to the main branch that nobody
+independent has read, one line about the reviewer. It refuses nothing. Turn that part alone
+off with CONDUCTOR_REVIEW_REMINDER=0.
+
 Fails OPEN: a command this reader cannot follow (if/for/while, a subshell, a function,
 eval, an unfinished quote) is allowed, as is a commit hidden inside `bash -c`, `$(...)` or
 a script. This is a net under the common accident, not a wall against intent.
@@ -380,7 +384,7 @@ def deny(reason):
 def main():
     import os
     try:
-        payload = json.loads(sys.stdin.read() or '{}')
+        payload = json.loads(sys.stdin.buffer.read() or b'{}')  # bytes: UTF-8 whatever the system code page
         if payload.get('tool_name') != 'Bash':
             return 0
         command = (payload.get('tool_input') or {}).get('command')
@@ -396,6 +400,13 @@ def main():
             reason = identity_verdict(command, cwd)
             if reason:
                 deny(f'This commit is refused because {reason}.')
+                return 0
+        if os.environ.get('CONDUCTOR_REVIEW_REMINDER', '1') != '0' and 'push' in command:
+            import review_reminder
+            line = review_reminder.reminder(command, payload)
+            if line:
+                print(json.dumps({'hookSpecificOutput': {
+                    'hookEventName': 'PreToolUse', 'additionalContext': line}}))
     except Exception:  # noqa: BLE001 - this helper never blocks a command by breaking
         pass
     return 0

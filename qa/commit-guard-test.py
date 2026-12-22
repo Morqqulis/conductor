@@ -156,7 +156,8 @@ class HookTest(unittest.TestCase):
     def hook(self, command, raw=None, **env):
         payload = raw if raw is not None else json.dumps({
             "session_id": "s", "cwd": str(ROOT), "hook_event_name": "PreToolUse",
-            "tool_name": "Bash", "tool_input": {"command": command}})
+            "tool_name": "Bash", "tool_input": {"command": command}},
+            ensure_ascii=False)  # Claude Code sends other alphabets as they are, not as \uXXXX
         # Hermetic: the author git would use must not depend on the machine running the suite
         # (a cloud session presets an AI identity, which the guard rightly refuses).
         person = {"GIT_AUTHOR_NAME": "Dee", "GIT_AUTHOR_EMAIL": "dee@example.com"}
@@ -184,7 +185,9 @@ class HookTest(unittest.TestCase):
 
     def test_the_hook_asks_git_for_the_author_in_the_session_directory(self):
         import tempfile
-        with tempfile.TemporaryDirectory(prefix="conductor-guard-") as top:
+        # A folder named in another alphabet: read in the Windows code page, its name fell
+        # apart, git could not be asked and an AI author went through unnoticed.
+        with tempfile.TemporaryDirectory(prefix="conductor-guard-Проект-") as top:
             for name, email in (("Claude", "noreply@anthropic.com"), ("Dee", "dee@example.com")):
                 repo = Path(top) / name
                 repo.mkdir()
@@ -195,7 +198,7 @@ class HookTest(unittest.TestCase):
 
             def ask(repo, **extra):
                 payload = json.dumps({"tool_name": "Bash", "cwd": str(Path(top) / repo),
-                                      "tool_input": {"command": "git commit -m x"}})
+                                      "tool_input": {"command": "git commit -m x"}}, ensure_ascii=False)
                 done = subprocess.run([BASH, str(HOOK)], input=payload.encode("utf-8"),
                                       env=dict(clean, **extra), capture_output=True, timeout=60)
                 self.assertEqual(done.returncode, 0, done.stderr)

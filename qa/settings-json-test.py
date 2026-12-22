@@ -125,10 +125,10 @@ class SettingsJsonTest(unittest.TestCase):
         entries = [e for e in hooks.get("PreToolUse", []) if "pre-edit-snapshot.sh" in json.dumps(e)]
         self.assertEqual(len(entries), 1, "expected exactly one PreToolUse entry running pre-edit-snapshot.sh")
         self.assertEqual(entries[0].get("matcher"), "Edit|Write|MultiEdit|NotebookEdit")
-        # The commit guard: before Bash calls only (it reads a command line, nothing else).
+        # The commit guard: before a command in either shell, and nothing else (it reads a command line).
         guard = [e for e in hooks["PreToolUse"] if "commit-guard.sh" in json.dumps(e)]
         self.assertEqual(len(guard), 1, "expected exactly one PreToolUse entry running commit-guard.sh")
-        self.assertEqual(guard[0].get("matcher"), "Bash")
+        self.assertEqual(guard[0].get("matcher"), "Bash|PowerShell")
         self.assertEqual(len(hooks["PreToolUse"]), 2, "PreToolUse: the snapshot and the commit guard")
 
     def test_an_install_from_before_the_commit_guard_passes_the_default_audit_only(self):
@@ -138,18 +138,26 @@ class SettingsJsonTest(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("settings_json", TOOL)
         MODULE = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(MODULE)
-        self.assertEqual(self.install().returncode, 0)
-        data = read_json(self.path)
-        data["hooks"]["PreToolUse"] = [e for e in data["hooks"]["PreToolUse"]
-                                       if "commit-guard.sh" not in json.dumps(e)]
-        self.assertEqual(MODULE.audit(data, CONDUCTOR_DIR, "bash"), [],
-                         "an update run by the older updater must not roll back")
-        exact = MODULE.audit(data, CONDUCTOR_DIR, "bash", exact=True)
-        self.assertTrue(any("'Bash'" in error and "PreToolUse" in error for error in exact), exact)
-        MODULE.install(data, CONDUCTOR_DIR, "bash")
-        self.assertEqual(MODULE.audit(data, CONDUCTOR_DIR, "bash", exact=True), [])
-        self.assertEqual(MODULE.strip(data), 6)  # every Conductor command leaves, the guard included
-        self.assertNotIn("hooks", data)
+
+        def without_guard(entries):
+            return [e for e in entries if "commit-guard.sh" not in json.dumps(e)]
+
+        def guard_for_bash_alone(entries):
+            return [dict(e, matcher="Bash") if "commit-guard.sh" in json.dumps(e) else e for e in entries]
+
+        for earlier in (without_guard, guard_for_bash_alone):
+            with self.subTest(earlier=earlier.__name__):
+                self.assertEqual(self.install().returncode, 0)
+                data = read_json(self.path)
+                data["hooks"]["PreToolUse"] = earlier(data["hooks"]["PreToolUse"])
+                self.assertEqual(MODULE.audit(data, CONDUCTOR_DIR, "bash"), [],
+                                 "an update run by the older updater must not roll back")
+                exact = MODULE.audit(data, CONDUCTOR_DIR, "bash", exact=True)
+                self.assertTrue(any("'Bash|PowerShell'" in error and "PreToolUse" in error for error in exact), exact)
+                MODULE.install(data, CONDUCTOR_DIR, "bash")
+                self.assertEqual(MODULE.audit(data, CONDUCTOR_DIR, "bash", exact=True), [])
+                self.assertEqual(MODULE.strip(data), 6)  # every Conductor command leaves, the guard included
+                self.assertNotIn("hooks", data)
 
     # (2) install-hooks then strip-hooks is a round trip: foreign data is untouchable.
     def test_strip_after_install_round_trips_foreign_data(self):

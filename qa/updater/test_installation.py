@@ -200,9 +200,9 @@ class InstallationTests(unittest.TestCase):
         text = helper.read_text(encoding='utf-8')
         for line in ('    r"hooks/(?:pre-edit-snapshot|post-edit-check|commit-guard)\\.sh|"\n',
                      '    add("PreToolUse", {"matcher": EDIT_MATCHER, "hooks": [cmd("pre-edit-snapshot.sh")]})\n',
-                     '    add("PreToolUse", {"matcher": "Bash", "hooks": [cmd("commit-guard.sh")]})\n',
+                     '    add("PreToolUse", {"matcher": GUARD_MATCHER, "hooks": [cmd("commit-guard.sh")]})\n',
                      '        ("PreToolUse", {"matcher": EDIT_MATCHER, "hooks": [cmd("pre-edit-snapshot.sh")]}, True),\n',
-                     '        ("PreToolUse", {"matcher": "Bash", "hooks": [cmd("commit-guard.sh")]}, True),\n'):
+                     '        ("PreToolUse", {"matcher": GUARD_MATCHER, "hooks": [cmd("commit-guard.sh")]}, True),\n'):
             self.assertIn(line, text)
             text = text.replace(line, '')
         helper.write_text(text, encoding='utf-8')
@@ -221,6 +221,26 @@ class InstallationTests(unittest.TestCase):
                 self.assertEqual({**hooks, 'PreToolUse': 0}, {**settings['hooks'], 'PreToolUse': 0}, 'the rest stays')
                 self.api.rollback(self.paths, backup)
                 self.assertEqual(json.loads(self.paths.target('settings').read_bytes()), settings)
+
+    def test_the_commit_guard_follows_the_release_both_ways(self):
+        """Releases before 2026-12-22 connected it to Bash alone. An update connects PowerShell too; the way
+        back leaves one connection, in the shape the older release checks for."""
+        self.install(['claude'])
+        path, helper = self.paths.target('settings'), self.source / 'tools/settings-json.py'
+        now, before = 'Bash|PowerShell', 'Bash'
+
+        def guards():
+            return [entry['matcher'] for entry in json.loads(path.read_bytes())['hooks']['PreToolUse']
+                    if 'commit-guard.sh' in json.dumps(entry)]
+
+        self.assertEqual(guards(), [now])
+        text = helper.read_text(encoding='utf-8')
+        older = text.replace(f'GUARD_MATCHER = "{now}"', f'GUARD_MATCHER = "{before}"')
+        self.assertNotEqual(older, text)
+        for number, (source, expected) in enumerate(((older, before), (text, now))):
+            helper.write_text(source, encoding='utf-8')
+            self.api.apply_update(self.paths, self.api.prepare(self.paths, self.source, 'ab'[number] * 40))
+            self.assertEqual(guards(), [expected])
 
     def test_a_deleted_reviewer_stays_away_until_the_installer_runs_again(self):
         # Deleting the file is the way to do without it; every later update refused to go on.

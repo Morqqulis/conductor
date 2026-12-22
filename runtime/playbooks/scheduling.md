@@ -32,9 +32,9 @@ the owner only what changes the result, as ONE block.
    Write files only where no running check or step reads them.
 4. Nothing left -> a blocking wait; end the turn only where the harness re-invokes you. Name what
    you wait for and which rows it unblocks.
-A question for the owner never empties the ladder. Reversible decision -> take it (ask the adviser
-where the harness offers a stronger model), note `decided: <what> because <why>` beside the step and
-list these in the report. Irreversible -> collect into ONE block; the rest continues.
+A question for the owner never empties the ladder. Reversible decision -> take it yourself, note
+`decided: <what> because <why>` beside the step and list these in the report. Irreversible ->
+collect into ONE block; the rest continues.
 
 ## SEVERAL WRITERS (helpers or other sessions change the same repository)
 orchestration.md PARALLEL MUTATION applies, and:

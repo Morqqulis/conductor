@@ -33,14 +33,18 @@ outrank speed.
 - Follow the project's naming case. File name = responsibility; no `utils`/`helpers`/`misc`.
   Co-locate by cohesion; a separate file only for what is shared between domains.
 
-## 2a. Reading and searching: token economy (rtk)
+## 2a. Reading, searching and editing files (rtk)
 
 If `rtk` (Rust Token Killer) is installed (check once per session: `command -v rtk` in
 bash), use bash commands (`cat`, `grep`, `ls`, `find`, `git diff`) for reading files and
 searching, NOT the built-in Read/Grep/Glob tools: rtk compresses shell output before it
 reaches the model, and the built-in tools bypass it. `rtk` absent -> use the built-in tools
-as usual. The exception, always: file edits go through the native tools (Edit/Write) only —
-no sed/regex rewrites; edit precision beats token economy.
+as usual.
+
+Editing: a file with work git does not hold (uncommitted, new, or no git at all) is changed
+with Edit/Write only. Conductor keeps a copy of the file as it was before these tools run, not
+before a shell command. A file git shows clean may also be changed from the shell where that is
+simpler, with the number of replacements checked and the diff read afterwards.
 
 ## 3. Security antipattern registry
 

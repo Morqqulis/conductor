@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Conductor commit guard (PreToolUse on Bash): hands the hook payload to commit_guard.py,
-# which refuses a `git commit` / `git push` that would run even though a step before it in
-# the same command failed (";", a pipe into tail, "|| true" ...), and adds one line about the
-# independent reviewer to a large push to the main branch. See that file.
+# Conductor commit guard (PreToolUse on Bash and PowerShell): hands the hook payload to
+# commit_guard.py, which refuses a `git commit` / `git push` that would run even though a step
+# before it in the same command failed (";", a pipe into tail, "|| true" ...) and a commit in the
+# name of an AI, and adds one line about the independent reviewer to a large push to the main
+# branch. See that file.
 #
-# Cost model. This fires before every Bash tool call, so the first thing it does is a plain
+# Cost model. This fires before every command in either shell, so the first thing it does is a plain
 # string test on the raw payload: a command that names no commit and no push leaves here
 # with no process started.
 #

@@ -98,21 +98,21 @@ logs, not impossible cases. Flag mistakes, then do as asked; no silent scope cha
 Thinking aloud means assess, not edit.
 
 ## Long runs
-- Check every progress claim against an actual result from THIS session: failing tests are
-  reported with their output, skipped steps are named as skipped.
+- Check every progress claim against a result from THIS session: failing tests reported with
+  output, skipped steps named as skipped.
 - Never end a turn on a plan, an answerable question or a promise ("now I will run X"): do the
   work. End only when done or blocked, never to save context.
 - Pause only for: an irreversible action, a real scope change, or input only the user has.
   Unattended: irreversible -> BLOCKED naming it; reversible and implied -> proceed.
 
-## Delegation (where the tool offers subagents)
+## Delegation (if the tool has subagents)
 Delegate only what is BOTH independent (no shared write-files, no output->input dependency) AND
-sizeable. Brief each agent completely: goal, files, constraints, the exact evidence to return.
+sizeable. Brief each completely: goal, files, constraints, exact evidence to return.
 REVIEWER: one, once per finished piece, before "done": when it is large (300+ changed lines),
 touches danger (sign-in, permissions, money, keys, stored data, a release), you did not watch it
-being done, or it is outward text. It gets the owner's words verbatim and your case list, and reports every finding.
-Repair all of it in one go; a second round only for repairs that touched danger. Smaller safe
-work: your own gate is the proof.
+being done, or it is outward text. It gets the owner's words verbatim and your case list, and
+reports every finding, at most five small ones, the rest counted. Repair all of it in one go; a
+second round only for repairs that touched danger. Smaller safe work: your own gate is the proof.
 
 ## Self-skepticism (before reporting anything as done)
 List claim preconditions as PROVEN (observed) or ASSUMED; verify assumptions or report them

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Commit guard: refuse a `git commit` / `git push` that would run after a failed step.
 
-Run by commit-guard.sh before every Bash tool call that mentions git and commit or push
-(PreToolUse). It reads only the command line; it runs nothing and knows no project.
+Run by commit-guard.sh before every Bash or PowerShell tool call that mentions git and commit
+or push (PreToolUse). It reads only the command line; it runs nothing and knows no project.
 
 Why it exists. Lessons kept recording the same accident: a check went red and the commit
 or push in the SAME command ran anyway, because of how the two were joined -
@@ -25,7 +25,8 @@ the same: run the step on its own and read its result, or join with `&&` and no 
 
 Second duty (identity_verdict below): a `git commit` that would name an AI as its author or
 co-author is refused too - the commit belongs to the person the session works for. Turn
-that part alone off with CONDUCTOR_COMMIT_IDENTITY=0.
+that part alone off with CONDUCTOR_COMMIT_IDENTITY=0. A command for the PowerShell tool gets
+this duty alone (powershell_reader.py finds the commit in it): the other two know Bash only.
 
 Third duty (review_reminder.py): next to a large push to the main branch that nobody
 independent has read, one line about the reviewer. It refuses nothing. Turn that part alone
@@ -315,8 +316,12 @@ def verdict(command):
     return None
 
 
+# A line that names an AI: at the start of a line, or given whole as one more -m or --trailer. There
+# it needs an address or a link, so that a message which only talks about such a line passes.
 AI_TRAILER = re.compile(r'(?im)^[ \t]*(co-authored-by:.*(claude|anthropic)|claude-session:|'
-                        r'.*generated with \[claude code\])')
+                        r'.*generated with \[claude code\])'
+                        r'''|(["']|--trailer[ =])(co-authored-by\s*[:=](?=.*<[^<>\s]+@).*(claude|anthropic)|'''
+                        r'claude-session:\s*http)')
 # The bare name "Claude" with nothing after it, or an Anthropic address. A person whose first
 # name is Claude ("Claude Dupont <c@d.fr>") is a person.
 AI_IDENTITY = re.compile(r'(?i)(^\s*claude\s*<|@anthropic\.com)')
@@ -335,39 +340,60 @@ def configured_author(cwd):
     return done.stdout.decode('utf-8', 'replace') if done.returncode == 0 else ''
 
 
-def identity_verdict(command, cwd, ask=configured_author):
+def commit_in(command, shell):
+    """(the commands up to the first `git commit`, that one included, as lists of words; the
+    text after it), or None when there is none this reader can see."""
+    if shell == 'PowerShell':
+        from powershell_reader import steps_to
+        return steps_to(command, lambda words: git_subcommand(words) == 'commit')
+    reader = Reader(command)
+    try:
+        parts = list(reader.commands())
+    except Unreadable:
+        return None
+    if not parts or parts[-1][1] != 'HERE' or git_subcommand(parts[-1][0]) != 'commit':
+        return None
+    return [words for words, _ in parts], command[reader.at:]
+
+
+def author_without_option(steps, cwd, ask):
+    """`Name <address>` of a commit that has no --author: each half from the strongest place
+    that sets it - GIT_AUTHOR_*, then `git -c author.*`, then `git -c user.*`, then git's own."""
+    given = {}
+    for key, places in (('user.', steps[-1:]), ('author.', steps[-1:]), ('GIT_AUTHOR_', steps)):
+        for word in (word for words in places for word in words):
+            found = re.match(re.escape(key) + r'(name|email)=(.*)', word, re.I | re.S)
+            if found:
+                given[found.group(1).lower()] = found.group(2)
+    if len(given) < 2:
+        own = re.match(r'(.*?)\s*<(.*?)>', ask(cwd))
+        given = {**({'name': own.group(1), 'email': own.group(2)} if own else {}), **given}
+    return f'{given.get("name", "")} <{given.get("email", "")}>'
+
+
+def identity_verdict(command, cwd, ask=configured_author, shell='Bash'):
     """None, or why this `git commit` would name an AI as author or co-author.
 
     A commit belongs to the person the session works for (values file, "Commit
     authorship"); on GitHub an AI author or co-author line also shows up as a second
     contributor. Checked: the AI lines Claude Code appends to a message, and the author
-    the commit would get - from --author, from GIT_AUTHOR_* set in the command, else from
-    git itself. A commit that keeps an earlier commit's author (--amend, -C ...) and one
-    whose message is not on the command line (-F, an editor) are not judged."""
-    try:
-        parts = list(Reader(command).commands())
-    except Unreadable:
+    the commit would get - from --author, from what the command sets, else from git itself,
+    asked in the session's folder. A commit that keeps an earlier commit's author (--amend,
+    -C ...) and one whose message is not on the command line (-F, an editor) are not judged."""
+    found = commit_in(command, shell)
+    if not found:
         return None
-    if not parts or parts[-1][1] != 'HERE' or git_subcommand(parts[-1][0]) != 'commit':
-        return None
-    if AI_TRAILER.search(command):
+    steps, rest = found
+    if AI_TRAILER.search(command.replace('`n' if shell == 'PowerShell' else '\\n', '\n')):
         return ('its message carries an AI attribution line (Co-Authored-By for an AI, a '
                 '"Generated with" line or a session link): remove those lines')
-    words = command.split()
-    option = AUTHOR_OPTION.search(command)
+    option, words = AUTHOR_OPTION.search(rest), rest.split()
     if option:
         author = next(group for group in option.groups() if group is not None)
+    elif any(word in AUTHOR_KEEPERS for word in words) and '--reset-author' not in words:
+        return None
     else:
-        if any(word in AUTHOR_KEEPERS for word in words) and '--reset-author' not in words:
-            return None
-        given = {}
-        for part_words, _ in parts:
-            for word in part_words:
-                found = re.match(r'GIT_AUTHOR_(NAME|EMAIL)=(.*)', word)
-                if found:
-                    given[found.group(1)] = found.group(2)
-        author = (' '.join(f'{given.get("NAME", "")} <{given.get("EMAIL", "")}>'.split())
-                  if given else ask(cwd))
+        author = author_without_option(steps, cwd, ask)
     if AI_IDENTITY.search(author):
         return (f'its author would be an AI identity ({author.strip()[:80]}): pass '
                 f'--author="Name <email>" of the person this session works for (earlier commits '
@@ -385,23 +411,24 @@ def main():
     import os
     try:
         payload = json.loads(sys.stdin.buffer.read() or b'{}')  # bytes: UTF-8 whatever the system code page
-        if payload.get('tool_name') != 'Bash':
+        shell = payload.get('tool_name')
+        if shell not in ('Bash', 'PowerShell'):
             return 0
         command = (payload.get('tool_input') or {}).get('command')
         if not isinstance(command, str) or len(command) > 200000:
             return 0
-        reason = verdict(command)
+        reason = verdict(command) if shell == 'Bash' else None
         if reason:
             deny(f'{reason}. Run that step as its own command and read its result first, or join '
                  f'every step to the git command with "&&" and no pipe (or after "set -o pipefail").')
             return 0
         if os.environ.get('CONDUCTOR_COMMIT_IDENTITY', '1') != '0':
             cwd = payload.get('cwd') if isinstance(payload.get('cwd'), str) else None
-            reason = identity_verdict(command, cwd)
+            reason = identity_verdict(command, cwd, shell=shell)
             if reason:
                 deny(f'This commit is refused because {reason}.')
                 return 0
-        if os.environ.get('CONDUCTOR_REVIEW_REMINDER', '1') != '0' and 'push' in command:
+        if shell == 'Bash' and os.environ.get('CONDUCTOR_REVIEW_REMINDER', '1') != '0' and 'push' in command:
             import review_reminder
             line = review_reminder.reminder(command, payload)
             if line:

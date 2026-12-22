@@ -42,12 +42,12 @@ the same prompt, opening with "First read <module base>/snippets/reviewer.md and
   elsewhere, and run Step 3's list on the repair itself — most of what second rounds find is a
   trace of the first repair.
 - There before your change -> not yours to repair unasked, and not to be kept quiet: the owner
-  hears of EVERY old one about money, access or data, in plain words with your advice, however
-  small the reviewer rated it; the other old ones in one line.
+  hears of EVERY old one about money, access or data, in plain words with your advice; the other
+  old ones in one line.
 - "Could not verify" -> run the named check yourself; impossible -> that claim is not DONE.
 - A second round ONLY when a repair touched danger or rebuilt a part: a fresh reviewer gets the
   repair and its neighbours, not the whole work. No DANGER left -> the rounds are over; SMALL
-  findings never start one, leftovers are named to the owner.
+  findings never start one; leftovers, the "left out" count too, are named to the owner.
 - DANGER again in round two -> stop patching: the approach is wrong; rethink it (methods.md)
   before the next edit. Again in round three -> BLOCKED, both lists go to the owner.
 - A confirmed DANGER is a lesson: one line (date | trigger | rule) in the file the Capture

@@ -268,7 +268,8 @@ otherwise the auto-update moves the session to `main`.
 the `env` section of `~/.claude/settings.json` or into the system itself. Besides this, before
 the first edit of a file in a conversation its previous content is kept (the `snapshots` folder
 in `~/.claude/conductor/`, files up to 2 MB, for two weeks and at most the 40 latest
-conversations): from it the assistant takes back its own changes only.
+conversations): from it the assistant takes back its own changes only. An edit by a terminal command
+makes no such copy, so the assistant is told to change that way only files git holds in full.
 
 **Commit guard.** Before every terminal command that holds `git commit` or `git push`,
 Conductor reads the command line and refuses it when a step before the commit can fail
@@ -277,20 +278,35 @@ without stopping it: `check; git commit` (the semicolon runs the commit whatever
 `check || true; git commit`. The refusal names the step and the reason; the fix is always
 the same - run the step as its own command and read its result, or join everything with
 `&&` and no pipe. The guard runs nothing and knows no project; a command it cannot follow
-(`if`, a loop, a nested shell) is let through. It watches the Bash tool: a commit the assistant
-makes through the PowerShell tool it does not see. To turn it off, set
-`CONDUCTOR_COMMIT_GUARD=0`.
+(`if`, a loop, a nested shell) is let through. It looks for a failed step in Bash commands only,
+not in those of the PowerShell tool. To turn it off, set `CONDUCTOR_COMMIT_GUARD=0`.
 
 The same guard keeps an AI from becoming the author or co-author of a commit (on GitHub
-such a commit lists the AI as a second contributor). It refuses a `git commit` whose author
-would be an AI (`Claude <…@anthropic.com>`, as preset in cloud sessions) or whose message
-holds a `Co-Authored-By` line for an AI, a "Generated with" line or a session link. The
+such a commit lists the AI as a second contributor), in Bash and in PowerShell alike. It refuses a
+`git commit` whose author would be an AI (`Claude <…@anthropic.com>`, as preset in cloud sessions;
+a name set in the command itself is seen too) or whose message holds a `Co-Authored-By` line for an
+AI, a "Generated with" line or a session link, also as one more `-m` or a `--trailer`. The
 refusal says what to do: name the person the session works for as the author
 (`--author="Name <email>"`) and drop those lines. A commit that keeps an earlier commit's
 author (`--amend`) and one whose message comes from a file are not judged. To turn this
 part alone off, set `CONDUCTOR_COMMIT_IDENTITY=0`. To stop Claude Code from adding such
 lines at all, set `"attribution": false` in its settings; personal settings do not reach
 cloud sessions - there the repository itself needs a `.claude/settings.json`.
+
+**Run recipe.** To look at its change in the running program, the assistant used to work out every
+time how to start it, where trial data comes from and how to sign in. Now, having walked that path
+once, it writes the commands that worked into the project itself, into the file
+`.claude/skills/run-<app>/SKILL.md` (a project with several programs gets one for each), with no
+passwords or keys, and tells you so in one line. The next conversation finds the file on its own, and
+so do the built-in Claude Code commands `/run` and `/verify`; when a step of it stops working, the
+assistant mends it. A page that only has to be opened and a program of one command need no recipe.
+
+It is not always written: twelve times in thirteen trials; one assistant took the task for too small.
+Claude Code itself guards the `.claude` folder: in auto mode the recipe is written without a question;
+where you give the permissions, it asks about this file even if it accepts other edits at once. Measured
+on an invented site with sign-in by code, the same request: 53, 73 and 89 seconds without a recipe, 34,
+32 and 37 with one. If you do not want such files in a project, tell the assistant: it takes the recipe
+away and records your decision for later conversations.
 
 **Independent reviewer.** Before a large or dangerous piece of work is called done, another
 assistant looks at it: it did not see how the work was made, and it gets your request word for word.
@@ -299,8 +315,10 @@ files but no browser and no connected services, so it has far less to read befor
 Measured on one change with eight hidden mistakes: four such reviewers and two general helpers found
 all eight; such a reviewer cost 0.24 dollars, a general helper 0.48 (with many connected services; the
 fewer there are, the smaller the difference). Each proven finding goes into its report at once, so
-work on it can start while the review goes on. When the review needs a browser or a service, a
-general helper does it by the same rules.
+work on it can start while the review goes on. Dangerous and noticeable findings, and any mistake with
+money, access or data, are all named; of the small ones at most the five most useful, with the number
+of the rest; matters of taste (style, names) are left out. When the review needs a browser or a
+service, a general helper does it by the same rules.
 
 This helper type is one file, `~/.claude/agents/conductor-reviewer.md`; conversations started after
 the installation see it. If you do not want it, delete the file: updates do not bring it back, and a

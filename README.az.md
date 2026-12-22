@@ -272,8 +272,9 @@ sessiyanı `main` versiyasına keçirir.
 `~/.claude/settings.json` faylının `env` bölməsində və ya sistemin özündə təyin olunur. Bundan
 əlavə, söhbətdə faylın ilk düzəlişindən əvvəl onun əvvəlki məzmunu saxlanılır
 (`~/.claude/conductor/` içində `snapshots` qovluğu, 2 MB-a qədər fayllar, iki həftə, ən çoxu son
-40 söhbət):
-köməkçi oradan yalnız öz dəyişikliklərini geri qaytarır.
+40 söhbət): köməkçi oradan yalnız öz dəyişikliklərini geri qaytarır. Terminal əmri ilə edilən
+düzəliş belə nüsxə yaratmır, ona görə köməkçiyə bu yolla yalnız git tarixçəsində tam olan faylları
+dəyişmək tapşırılıb.
 
 **Kommit qoruması.** Terminalda `git commit` və ya `git push` olan hər əmrdən əvvəl
 Conductor əmr sətrini oxuyur və kommitdən əvvəlki addım onu dayandırmadan uğursuz ola
@@ -282,20 +283,35 @@ salır), `yoxlama | tail -3 && git commit` (`&&` yoxlamanın deyil, `tail`-in n�
 görür), `yoxlama || true; git commit`. İmtinada addım və səbəb göstərilir; düzəliş həmişə
 eynidir - addımı ayrıca əmr kimi işə salıb nəticəsinə baxmaq və ya hər şeyi konveyersiz
 `&&` ilə birləşdirmək. Qoruma heç nə işə salmır və layihəni tanımır; oxuya bilmədiyi əmri
-(`if`, dövr, iç-içə qabıq) buraxır. O, Bash alətini izləyir: köməkçinin PowerShell aləti ilə
-etdiyi kommiti görmür. Söndürmək üçün `CONDUCTOR_COMMIT_GUARD=0` təyin edin.
+(`if`, dövr, iç-içə qabıq) buraxır. Uğursuz addımı yalnız Bash əmrlərində axtarır, PowerShell
+alətinin əmrlərində yox. Söndürmək üçün `CONDUCTOR_COMMIT_GUARD=0` təyin edin.
 
-Eyni qoruma süni intellektin kommitin müəllifi və ya həmmüəllifi olmasına imkan vermir
-(GitHub belə kommitdə süni intellekti layihənin ikinci iştirakçısı kimi göstərir). Müəllif
-süni intellekt olacaqsa (`Claude <…@anthropic.com>` - bulud sessiyalarında belə olur) və ya
-mesajda süni intellekt üçün `Co-Authored-By` sətri, «Generated with» sətri və ya sessiya
-keçidi varsa, `git commit` rədd edilir. İmtinada nə etmək lazım olduğu yazılır: müəllif kimi
-sessiyanın işlədiyi insanı göstərmək (`--author="Ad <e-poçt>"`) və həmin sətirləri silmək.
+Eyni qoruma həm Bash-da, həm də PowerShell-də süni intellektin kommitin müəllifi və ya
+həmmüəllifi olmasına imkan vermir (GitHub belə kommitdə süni intellekti layihənin ikinci
+iştirakçısı kimi göstərir). Müəllif süni intellekt olacaqsa (`Claude <…@anthropic.com>` - bulud
+sessiyalarında belə olur; əmrin özündə verilən adı da görür) və ya mesajda süni intellekt üçün
+`Co-Authored-By` sətri, «Generated with» sətri və ya sessiya keçidi varsa, o cümlədən ayrıca `-m`
+və ya `--trailer` ilə verilibsə, `git commit` rədd edilir. İmtinada nə etmək lazım olduğu yazılır:
+müəllif kimi sessiyanın işlədiyi insanı göstərmək (`--author="Ad <e-poçt>"`) və həmin sətirləri silmək.
 Əvvəlki kommitin müəllifini saxlayan kommit (`--amend`) və mesajı fayldan gələn kommit
 qiymətləndirilmir. Yalnız bu hissəni söndürmək üçün `CONDUCTOR_COMMIT_IDENTITY=0` təyin
 edin. Claude Code-un belə sətirləri ümumiyyətlə əlavə etməməsi üçün onun ayarlarında
 `"attribution": false` qoyun; şəxsi ayarlar bulud sessiyalarına çatmır - orada depoda
 `.claude/settings.json` faylı lazımdır.
+
+**İşəsalma resepti.** Köməkçi öz dəyişikliyinə işləyən proqramda baxmaq üçün hər dəfə yenidən
+araşdırırdı: onu necə işə salmaq, sınaq məlumatlarını haradan götürmək, necə daxil olmaq. İndi bu
+yolu bir dəfə keçəndən sonra işləyən əmrləri layihənin özünə, `.claude/skills/run-<proqram>/SKILL.md`
+faylına yazır (layihədə bir neçə proqram varsa, hər birinin öz faylı olur), parolsuz və açarsız, və
+bunu sizə bir sətirlə bildirir. Növbəti söhbət bu faylı özü tapır, Claude Code-un daxili `/run` və
+`/verify` əmrləri də; oradakı addım işləmirsə, köməkçi onu düzəldir. Sadəcə açılan səhifəyə və bir
+əmrlik proqrama resept lazım deyil.
+
+O, həmişə yazılmır: on üç sınaqdan on ikisində yazılıb, bir köməkçi tapşırığı çox kiçik sayıb. `.claude`
+qovluğunu Claude Code özü qoruyur: avtomatik rejimdə resept sualsız yazılır, icazəni siz verdiyiniz
+rejimlərdə isə digər düzəlişlər dərhal qəbul olunsa da, bu fayl üçün soruşur. Kodla daxil olunan uydurma
+saytda ölçmə, eyni xahiş: reseptsiz 53, 73 və 89 saniyə, reseptlə 34, 32 və 37. Layihədə belə faylları
+istəmirsinizsə, köməkçiyə deyin: resepti siləcək və qərarınızı sonrakı söhbətlər üçün yazacaq.
 
 **Müstəqil yoxlayıcı.** Böyük və ya təhlükəli işə «hazırdır» deməzdən əvvəl ona başqa köməkçi baxır:
 o, işin necə görüldüyünü görməyib və tapşırığınızı sözbəsöz alır. Bunun üçün ayrıca köməkçi növü
@@ -304,8 +320,10 @@ yoxdur, ona görə işə başlamazdan əvvəl xeyli az mətn oxuyur. Ölçmə �
 düzəliş: dörd belə yoxlayıcı və iki adi köməkçi səkkizini də tapdı; belə yoxlayıcı 0,24 dollara, adi
 köməkçi 0,48 dollara başa gəldi (qoşulmuş xidmətlər çox idi; onlar nə qədər azdırsa, fərq də o qədər
 azdır). Sübut olunmuş hər tapıntını o, dərhal hesabata yazır və yoxlama davam edərkən onun üzərində
-işə başlamaq olar. Yoxlama üçün brauzer və ya xidmət lazım olanda onu eyni qaydalarla adi köməkçi
-edir.
+işə başlamaq olar. Təhlükəli və nəzərə çarpan tapıntıları, habelə pul, giriş və məlumatla bağlı hər
+səhvi hədsiz sayda göstərir; xırdalardan ən çoxu beş ən faydalısını, qalanların sayı ilə; zövq
+məsələlərini (üslub, adlar) göstərmir. Yoxlama üçün brauzer və ya xidmət lazım olanda onu eyni
+qaydalarla adi köməkçi edir.
 
 Bu köməkçi növü bir fayldır: `~/.claude/agents/conductor-reviewer.md`; onu quraşdırmadan sonra
 başlanan söhbətlər görür. Lazım deyilsə, faylı silin: yeniləmələr onu qaytarmır, yoxlamanı isə adi

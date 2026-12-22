@@ -45,7 +45,7 @@ source lives on this machine and write the answer there (`none` when it does not
   dates, the proposed rule or guard, where it belongs. Report it once, as filed - not as an
   errand for the owner. A graduated or declined candidate is removed from that file.
 
-In the checkout, apply the core's control-group method to the candidate.
+In the checkout, apply the control-group method (methods.md, first row) to the candidate.
 Measure current limits with `bash qa/lint.sh` before editing. Change `runtime/` or
 `adapters/core-body.md` sources, never a live installed rule. Build affected digests with
 `bash tools/build-digests.sh`; run applicable checks and lint, then deploy and compare

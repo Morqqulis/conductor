@@ -114,13 +114,13 @@ expect_fail "core payload over budget" \
 # --- case 3: playbook dead-wiring ----------------------------------------------------
 # No playbook is referenced ONLY from core.md - lint's wiring is transitive over
 # core + hooks + peer playbooks, and every playbook has at least one peer/hook edge.
-# skeptic.md has exactly three inbound edges (core.md, orchestration.md, scheduling.md);
+# skeptic.md has exactly four inbound edges (core.md, debugging.md, orchestration.md, scheduling.md);
 # severing all of them is the minimal mutation that makes a playbook genuinely dead.
-sed -i 's/skeptic\.md/skepticX.md/g' "$WORK/runtime/core.md" "$WORK/runtime/playbooks/orchestration.md" \
-    "$WORK/runtime/playbooks/scheduling.md"
+sed -i 's/skeptic\.md/skepticX.md/g' "$WORK/runtime/core.md" "$WORK/runtime/playbooks/debugging.md" \
+    "$WORK/runtime/playbooks/orchestration.md" "$WORK/runtime/playbooks/scheduling.md"
 expect_fail "playbook dead-wiring (skeptic.md unreferenced)" \
     "dead wiring: skeptic.md" \
-    runtime/core.md runtime/playbooks/orchestration.md runtime/playbooks/scheduling.md
+    runtime/core.md runtime/playbooks/debugging.md runtime/playbooks/orchestration.md runtime/playbooks/scheduling.md
 
 # --- case 4: placeholder text in a runtime .md ---------------------------------------
 printf '\nTBD\n' >> "$WORK/runtime/playbooks/debugging.md"
@@ -233,6 +233,34 @@ sed -i 's/proof only when the same command/proof when a command/' "$WORK/deploy/
 expect_fail "broken-search rule removed from the values file" \
     'broken-search rule ("nothing found" counts only beside a known case) missing in deploy/global-CLAUDE.md' \
     deploy/global-CLAUDE.md
+sed -i 's/Report ALL of both/Report the worst/' "$WORK/runtime/snippets/reviewer.md"
+expect_fail "the limit on small findings spread to the serious ones" \
+    'reviewer duty to name every finding that is dangerous, noticeable or about money, access or data missing in runtime/snippets/reviewer.md' \
+    runtime/snippets/reviewer.md
+sed -i 's/, a shell edit does not//' "$WORK/runtime/playbooks/implementing.md"
+expect_fail "warning about shell edits removed from a playbook" \
+    'warning that a file changed from the shell leaves no copy to go back to missing in runtime/playbooks/implementing.md' \
+    runtime/playbooks/implementing.md
+sed -i 's/with Edit\/Write only/with any tool/' "$WORK/deploy/global-CLAUDE.md"
+expect_fail "warning about shell edits removed from the values file" \
+    'warning that a file changed from the shell leaves no copy to go back to missing in deploy/global-CLAUDE.md' \
+    deploy/global-CLAUDE.md
+sed -i 's/start on a free port/start/' "$WORK/runtime/playbooks/implementing.md"
+expect_fail "run recipe with whatever port" \
+    'run recipe with a free port missing in runtime/playbooks/implementing.md' \
+    runtime/playbooks/implementing.md
+sed -i 's/; no secrets//' "$WORK/runtime/playbooks/implementing.md"
+expect_fail "secrets allowed into the run recipe" \
+    'run recipe free of secrets missing in runtime/playbooks/implementing.md' \
+    runtime/playbooks/implementing.md
+sed -i 's/last line "A step fails -> mend it here"/mend it/' "$WORK/runtime/playbooks/implementing.md"
+expect_fail "run recipe that does not ask to be mended" \
+    'request to mend, inside the run recipe missing in runtime/playbooks/implementing.md' \
+    runtime/playbooks/implementing.md
+sed -i 's/REVIEWER (skeptic.md) before "done"/completion gate/' "$WORK/runtime/playbooks/debugging.md"
+expect_fail "reviewer dropped from the repair of something dangerous" \
+    'reviewer for a repair that touches danger missing in runtime/playbooks/debugging.md' \
+    runtime/playbooks/debugging.md
 sed -i 's/other instances of the same defect/nothing else/' "$WORK/runtime/playbooks/debugging.md"
 expect_fail "reach rule for fixes removed" \
     "reach rule for fixes (other instances of the same defect) missing in runtime/playbooks/debugging.md" \

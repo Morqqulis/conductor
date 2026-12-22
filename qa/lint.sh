@@ -176,6 +176,22 @@ says runtime/playbooks/implementing.md 'must first find a known case' "$known"
 says runtime/playbooks/debugging.md 'by a search that first finds a known case' "$known"
 says adapters/core-body.md 'the same command finds a known case' "$known"
 says deploy/global-CLAUDE.md 'the same command finds something you know is there' "$known"
+# The reviewer names at most five small findings; that limit must never reach the ones that matter.
+serious='reviewer duty to name every finding that is dangerous, noticeable or about money, access or data'
+says runtime/snippets/reviewer.md 'or a slip with money, access or data. Report ALL of both.' "$serious"
+# Copies are made before Edit and Write only (runtime/hooks/pre-edit-snapshot.sh).
+copied='warning that a file changed from the shell leaves no copy to go back to'
+says runtime/playbooks/implementing.md 'Edit/Write take them for you, a shell edit does not' "$copied"
+says deploy/global-CLAUDE.md 'is changed with Edit/Write only' "$copied"
+# The recipe lands in the project's repository, so it may be published with it. A fixed port: on Windows
+# two local servers may share one, and a conversation then looks at the site of another.
+says runtime/playbooks/implementing.md 'start on a free port' 'run recipe with a free port'
+says runtime/playbooks/implementing.md 'stop; no secrets' 'run recipe free of secrets'
+# The request to mend stands in the recipe itself: on a small task implementing.md stays closed.
+says runtime/playbooks/implementing.md 'last line "A step fails -> mend it here"' 'request to mend, inside the run recipe'
+# With Superpowers switched on a repair opens with the skill of that plugin. While this step was missing,
+# 0 agents of 5 called the reviewer for a repair that touched money (qa/reports/run-recipe-2026-12-22.md).
+says runtime/playbooks/debugging.md 'call the REVIEWER (skeptic.md) before "done"' 'reviewer for a repair that touches danger'
 for loaded in debugging implementing; do
     tr '\n' ' ' < "$RUNTIME/playbooks/$loaded.md" | grep -qF 'not verified in the real environment' || \
         check 1 "reality/absence claims missing in runtime/playbooks/$loaded.md (verification.md alone is rarely loaded)"

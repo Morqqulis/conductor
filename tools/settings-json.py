@@ -41,15 +41,18 @@ OWNED_SCRIPT = re.compile(
 # "fork" is a branched session that inherits no hook output from its parent: without it the
 # fork ran with no core at all while the per-prompt reminder kept announcing Conductor.
 SESSION_MATCHER = "startup|resume|clear|compact|fork"
+# The edit helper (runtime/hooks/edit_guard.py) runs before every file-editing tool: it keeps
+# the file as it was and passes on the owner's decisions for that part of the project.
+EDIT_MATCHER = "Edit|Write|MultiEdit|NotebookEdit"
+# The commit guard (runtime/hooks/commit_guard.py) runs before a command in either shell. On
+# Windows Claude Code offers both, and a commit signed by an AI passed through the second one.
+GUARD_MATCHER = "Bash|PowerShell"
 # Matchers shipped by earlier releases. An update is executed by the INSTALLED (older)
 # updater, which never re-renders hooks, but verifies them with the NEWLY written copy of
 # this module - so the default audit must accept the previous shape or every such update
 # rolls back. The exact audit (used to decide whether to re-render) still flags it, and the
 # next update or reinstall writes the current matcher.
-LEGACY_SESSION_MATCHERS = ("startup|resume|clear|compact",)
-# The edit helper (runtime/hooks/edit_guard.py) runs before every file-editing tool: it keeps
-# the file as it was and passes on the owner's decisions for that part of the project.
-EDIT_MATCHER = "Edit|Write|MultiEdit|NotebookEdit"
+LEGACY_MATCHERS = {SESSION_MATCHER: ("startup|resume|clear|compact",), GUARD_MATCHER: ("Bash",)}
 # Registrations of earlier releases that install() no longer writes (event, matcher, script).
 # The default audit accepts them, the exact audit flags them so that the next install or
 # update removes them. Until then they run the empty scripts kept under the same names.
@@ -272,19 +275,19 @@ def install(data: dict, conductor_dir: str, shell: str) -> None:
     add("UserPromptSubmit", {"hooks": [cmd("user-prompt.sh")]})
 
     add("PreToolUse", {"matcher": EDIT_MATCHER, "hooks": [cmd("pre-edit-snapshot.sh")]})
-    # The commit guard (runtime/hooks/commit_guard.py) is the one hook that can refuse a
-    # command: a `git commit` / `git push` joined to an earlier step so that the step's
-    # failure cannot stop it. Installs from before these two entries lack them: the default
-    # audit accepts that and the exact audit registers them on the next update.
-    add("PreToolUse", {"matcher": "Bash", "hooks": [cmd("commit-guard.sh")]})
+    # The commit guard is the one hook that can refuse a command: a `git commit` / `git push`
+    # joined to an earlier step so that the step's failure cannot stop it, and a commit in the
+    # name of an AI. Installs from before these two entries lack them: the default audit
+    # accepts that and the exact audit registers them on the next update.
+    add("PreToolUse", {"matcher": GUARD_MATCHER, "hooks": [cmd("commit-guard.sh")]})
 
 
 def audit(data: dict, conductor_dir: str, shell: str, exact: bool = False) -> list[str]:
     """Return structural errors in the Conductor hook registrations.
 
     exact=False also accepts the registration shapes of earlier releases (see
-    LEGACY_SESSION_MATCHERS and RETIRED): an update run by an older installed updater checks
-    its untouched settings with this module and must not roll back. exact=True demands the
+    LEGACY_MATCHERS and RETIRED): an update run by an older installed updater checks its
+    untouched settings with this module and must not roll back. exact=True demands the
     shape install() writes today.
     """
     def cmd(name: str) -> dict:
@@ -301,7 +304,7 @@ def audit(data: dict, conductor_dir: str, shell: str, exact: bool = False) -> li
         ("SubagentStart", {"hooks": [cmd("subagent-start.sh")]}, False),
         ("UserPromptSubmit", {"hooks": [cmd("user-prompt.sh")]}, False),
         ("PreToolUse", {"matcher": EDIT_MATCHER, "hooks": [cmd("pre-edit-snapshot.sh")]}, True),
-        ("PreToolUse", {"matcher": "Bash", "hooks": [cmd("commit-guard.sh")]}, True),
+        ("PreToolUse", {"matcher": GUARD_MATCHER, "hooks": [cmd("commit-guard.sh")]}, True),
     ]
     if not exact:
         expected += [(event, {"matcher": matcher, "hooks": [cmd(script)]}, True)
@@ -321,8 +324,8 @@ def audit(data: dict, conductor_dir: str, shell: str, exact: bool = False) -> li
             errors.append(f"hooks.{event} must be a JSON array")
             continue
         accepted = {wanted.get("matcher")}
-        if event == "SessionStart" and not exact:
-            accepted.update(LEGACY_SESSION_MATCHERS)
+        if not exact:
+            accepted.update(LEGACY_MATCHERS.get(wanted.get("matcher"), ()))
         owned = [entry for entry in entries if is_ours(entry)]
         # Several Conductor entries may share an event; each is told apart by its matcher.
         candidates = [entry for entry in owned if isinstance(entry, dict) and entry.get("matcher") in accepted]

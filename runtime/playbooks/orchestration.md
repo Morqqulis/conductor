@@ -10,7 +10,7 @@ Delegate large independent scopes to reduce main-session context, not to multipl
 - Investigation: the enumeration artifact exceeds both 20 files and 1500 measured lines
   (thresholds live in investigating.md; the two files move together).
 - Parallel work: >=3 subtasks independent by proxy — they share no write-files AND no
-  output->input dependency. Doubt about independence resolves TOWARD dispatch.
+  output->input dependency. In doubt they are not independent: do them yourself, in order.
 - SIZE FLOOR (both directions matter): a subtask you would finish in a handful of tool calls is
   not delegated — dispatch costs a full context setup and buys nothing back. Delegation pays on
   wide, genuinely independent work; it multiplies cost and latency on small work.
@@ -57,8 +57,8 @@ instantiation of this whitelist: the protocol and its status set DONE | BLOCKED 
 
 ## MODEL AND EFFORT (per dispatch, where the harness offers it; never name model
 products in rules or prompts — generations rotate)
-- Effort tracks the subtask's OWN tier, not the parent's: bulk mechanical
-  work -> low; scoped work -> inherit; verification, judges, integration -> top offered.
+- Effort: bulk mechanical work -> low; everything else, the reviewer included -> the session's
+  own. Higher only at the owner's word.
 - Model: inherit the session's; lighter ONLY for a mechanical stage with machine-checkable
   output; a verifier never runs lighter than the audited work. Cross-family:
   skeptic.md (crossmodel.conf).

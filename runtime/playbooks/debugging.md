@@ -23,14 +23,12 @@ A fix may only follow a hypothesis that has been PROVEN against the reproduced s
    State the check's EXPECTED output before running it — the surprise against your prediction
    is the evidence; follow it, not the plan.
    Check contradicts H -> back to step 2 with the new evidence; do not edit. A falsified
-   hypothesis is a lesson: append one line (date | trigger | rule) to the file the
-   Capture rule names.
+   hypothesis is a lesson (Capture rule).
 4. PRE-REGISTER the attempt in the todo list: "attempt N of 3: <H>" (T2+: step 6's test is already
    written and red). Only then edit — minimal fix at the
    proven cause, not at the symptom site. The fix is new code: run implementing.md Step 3's
-   list on it first. ANY edit that changes program behavior is a fix
-   attempt and MUST be pre-registered; an unregistered behavior-changing edit counts as a
-   failed attempt.
+   list on it first. ANY edit that changes program behavior is a fix attempt and MUST be
+   pre-registered; an unregistered one counts as a failed attempt.
 5. VERIFY: run the repro command fresh, then walk the reporter's own path in the running
    product: what they saw must be gone where they saw it.
    - A premise over a whole category ("the response always...", "every caller...") -> check the
@@ -40,13 +38,12 @@ A fix may only follow a hypothesis that has been PROVEN against the reproduced s
    Not walked there, or it hangs on cloud settings, external sign-in, email or a third-party
    default -> the report opens with "not verified in the real environment"; "nothing left" needs
    the FULL output scanned, count shown, by a search that first finds a known case.
-   An automated run on the target platform exists (CI on that OS) -> use it BEFORE asking a
-   person to test by hand: push a short-lived branch, read its result.
+   CI on the target platform exists -> use it BEFORE asking a person to test by hand: a
+   short-lived branch where the owner lets you push, else ask once; read its result.
    - Fail -> attempt N is FAILED, permanently. Renaming it "a refinement of attempt N" is the
      named violation. Increment N and return to step 2.
-   Counter rules: the counter resets ONLY if the repro command itself changed AND the user
-   confirmed it is a different bug. At 3 failed attempts -> STOP per core counter rules and
-   consult the human.
+   The counter resets ONLY if the repro command itself changed AND the user confirmed it is a
+   different bug. At 3 failed attempts -> STOP (core), consult the human.
 6. FALSIFICATION RITUAL (mandatory T2/T3; SKIP at T1 unless the user asks): the regression
    test for the ORIGINAL symptom must fail without the fix and pass with it.
    RED FIRST (default): write that test BEFORE the fix edit and run it on the unfixed code:
@@ -63,7 +60,9 @@ A fix may only follow a hypothesis that has been PROVEN against the reproduced s
    MUST FAIL = the test's own assertion fails; an import/collection error or a missing test
    is not a valid failure. Disarmed run PASSES -> repair the test, repeat. Final FAIL ->
    repair the restore. Initial FAIL -> incomplete fix: back to step 5.
-7. Completion gate (core), with the ritual's final run as the proving run.
+7. The fix touches money, sign-in, permissions, keys or stored data, however small -> call the
+   REVIEWER (skeptic.md) before "done".
+8. Completion gate (core), with the ritual's final run as the proving run.
 
 ## Guarded hunks (isolated copy)
 Record snapshots/existence, check ownership, name absolute `target`, `expected_post`,

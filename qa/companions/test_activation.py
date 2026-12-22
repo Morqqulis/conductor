@@ -47,6 +47,16 @@ class ActivationFixture:
                 winreg.SetValueEx(key, 'Path', 0, winreg.REG_EXPAND_SZ, r'%SystemRoot%\System32;C:\Old;;C:\Other;')
                 winreg.SetValueEx(key, 'Personal', 0, winreg.REG_BINARY, b'keep\x00bytes')
             self.addCleanup(winreg.DeleteKey, winreg.HKEY_CURRENT_USER, self.key)
+            # Windows searches the machine-wide PATH first, and the one of whoever runs this may hold a graphify
+            # or an rtk of its own (GitHub's does): the checks read one that is made up, too.
+            self.machine, open_key = self.key + '\\Machine', winreg.OpenKey
+            self.set_machine_path(r'%SystemRoot%\System32')
+            self.addCleanup(winreg.DeleteKey, winreg.HKEY_CURRENT_USER, self.machine)
+            local = patch.object(winreg, 'OpenKey', lambda root, name, *rest, **named: (
+                open_key(winreg.HKEY_CURRENT_USER, self.machine) if root == winreg.HKEY_LOCAL_MACHINE
+                else open_key(root, name, *rest, **named)))
+            local.start()
+            self.addCleanup(local.stop)
             self.backend = self.win.RegistryBackend(self.profile, key=self.key)
             self.factory = patch.object(self.api, '_backend', return_value=self.backend)
             self.factory.start()
@@ -60,6 +70,11 @@ class ActivationFixture:
             (self.profile / '.profile').write_bytes(b'# login personal\n')
             self.backend = self.api._backend(self.profile)
         self.before = self.state()
+
+    def set_machine_path(self, value):
+        import winreg
+        with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, self.machine) as key:
+            winreg.SetValueEx(key, 'Path', 0, winreg.REG_EXPAND_SZ, value)
 
     def state(self):
         if os.name == 'nt':
@@ -327,6 +342,15 @@ class WindowsTests(ActivationFixture, unittest.TestCase):
                 self.win.RegistryBackend(self.profile)
             with self.assertRaisesRegex(ValueError, 'OS profile'):
                 self.api.activate(self.root, self.profile)
+        self.assertEqual(self.state(), self.before)
+
+    def test_a_machine_wide_installation_would_win_and_is_refused_by_name(self):
+        everyones = self.profile / 'everyones'
+        everyones.mkdir()
+        (everyones / 'graphify.exe').write_bytes(b'')
+        self.set_machine_path(str(everyones))
+        with self.assertRaisesRegex(ValueError, 'PATH selection failed for graphify.*previous selection restored'):
+            self.api.activate(self.root, self.profile)
         self.assertEqual(self.state(), self.before)
 
     def test_missing_registry_path_restores_absence(self):

@@ -8,8 +8,23 @@
 # restore the mutated file(s) from the pristine source. Case 0 asserts the unmutated
 # copy passes. The real repo is never touched.
 #
+# lint-selftest.sh 2/4 runs every fourth case, from the second on: qa/all.py starts the four parts
+# at the same time, because one after another the cases take minutes on Windows.
+#
 # Exit 0 = every case behaved as expected, 1 otherwise.
 set -euo pipefail
+
+PART="${1:-1/1}"
+[[ "$PART" =~ ^([1-9][0-9]*)/([1-9][0-9]*)$ ]] && [ "${BASH_REMATCH[1]}" -le "${BASH_REMATCH[2]}" ] ||
+    { echo "usage: lint-selftest.sh [part/parts], as in 2/4" >&2; exit 2; }
+mine="${BASH_REMATCH[1]}"
+parts="${BASH_REMATCH[2]}"
+number=0
+# my_turn: counts one more case; success when it belongs to this part
+my_turn() {
+    number=$((number + 1))
+    [ $(((number - mine) % parts)) -eq 0 ]
+}
 
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SANDBOX="$(mktemp -d "${TMPDIR:-/tmp}/conductor-lint-selftest.XXXXXX")"
@@ -43,6 +58,7 @@ restore() {
 expect_fail() {
     local name="$1" want="$2"
     shift 2
+    my_turn || { restore "$@"; return 0; }
     run_lint
     if [ "$lint_rc" -eq 1 ] && printf '%s' "$lint_out" | grep -qF "$want"; then
         echo "selftest PASS: $name"
@@ -257,6 +273,6 @@ expect_fail "all thresholds identically invalid" \
 
 # --- summary -------------------------------------------------------------------------
 total=$((pass + fail))
-echo "selftest: $pass/$total cases passed"
+echo "selftest: $pass/$total cases passed (part $PART; $number cases and the two unchanged copies in all)"
 [ "$fail" -eq 0 ] || exit 1
 exit 0

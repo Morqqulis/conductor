@@ -227,22 +227,19 @@ class GuardTest(GuardCase):
 
     def test_stdin_that_never_closes_cannot_hold_the_start(self):
         env = dict(self.env, CLAUDE_ENV_FILE=self.env_file())
-        started = time.monotonic()
         process = subprocess.Popen([BASH, str(GUARD)], stdin=subprocess.PIPE,
                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
         try:
-            process.wait(timeout=15)
+            process.wait(timeout=self.LIMIT)
         except subprocess.TimeoutExpired:
             process.kill()
             process.wait(timeout=15)
             self.fail("the guard kept waiting on an open, silent stdin")
         finally:
             process.stdin.close()
-        elapsed = time.monotonic() - started
         out, err = process.stdout.read(), process.stderr.read()
         process.stdout.close()
         process.stderr.close()
-        self.assertLess(elapsed, 8, "an open, silent stdin delayed the guard")
         self.assertEqual((process.returncode, out, err), (0, b"", b""))
         self.assertEqual(self.events(), [("error", "stdin_timeout")])
 

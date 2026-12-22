@@ -269,6 +269,15 @@ class CleanupTests(unittest.TestCase):
         self.assertNotEqual(self.uninstall(), 0, self.output)
         self.assertEqual(self.tree(), before)
 
+    def test_a_gate_called_in_other_letters_is_not_taken_from_under_its_hook(self):
+        # Windows opens Gate.PS1 as gate.ps1: the file went, and the line that starts it stayed.
+        self.legacy_gate()
+        self.put(".cursor/hooks.json", b'{"hooks":{"beforeShellExecution":['
+                 b'{"command":"powershell -File .cursor/Conductor/Gate.PS1","timeout":60}]}}')
+        before = self.tree()
+        self.assertNotEqual(self.uninstall(), 0, self.output)
+        self.assertEqual(self.tree(), before)
+
     def test_mixed_antigravity_block_preserved(self):
         gate = self.legacy_gate("antigravity")
         data = {"conductor-commit-gate": {"PreToolUse": [{"matcher": "run_command", "hooks": [
@@ -293,8 +302,9 @@ class CleanupTests(unittest.TestCase):
         self.assertEqual(self.tree(), before)
 
     def test_missing_python_refuses_without_mutation(self):
-        for name in ("python", "python3"):
+        for name in ("python", "python3", "py"):
             (self.bin / name).write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+            (self.bin / name).chmod(0o755)
         self.owned_rule()
         before = self.tree()
         self.assertNotEqual(self.install(), 0, self.output)

@@ -287,9 +287,9 @@ class SourceTests(unittest.TestCase):
         children = []
         ready = self.root / "child-ready"
         child_code = ("import pathlib,sys,time; pathlib.Path(sys.argv[1]).write_text('ready'); "
-                      "time.sleep(5)")
+                      "time.sleep(30)")
         parent_code = ("import subprocess,sys,time; subprocess.Popen([sys.executable,'-c',"
-                       + repr(child_code) + "," + repr(str(ready)) + "]); time.sleep(5)")
+                       + repr(child_code) + "," + repr(str(ready)) + "]); time.sleep(30)")
 
         def launch(argv, **kwargs):
             if Path(argv[0]).resolve() == Path(GIT).resolve():
@@ -306,7 +306,7 @@ class SourceTests(unittest.TestCase):
         self.assertTrue(ready.exists(), "the child holding output open was never started")
         self.assertEqual(len(children), 1)
         self.assertIsNotNone(children[0].poll())
-        self.assertLess(elapsed, 3, "timeout waited for an unrelated inherited output pipe")
+        self.assertLess(elapsed, 15, "timeout waited for an unrelated inherited output pipe")
 
 
 if __name__ == "__main__":

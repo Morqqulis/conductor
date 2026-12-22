@@ -173,8 +173,9 @@ class InputTests(unittest.TestCase):
         result = self.capture()
         self.assertTrue(result.issues)
         self.assertFalse(any(e["path"].endswith("/secret") for e in result.entries))
-        self.assertIn("linked", " ".join(result.issues))
-        self.assertIn(str(outside), " ".join(result.issues))
+        named = next(issue for issue in result.issues if issue.startswith("linked_input:"))
+        self.assertIn("linked:target=", named)
+        self.assertEqual(Path(named.split(":target=")[1].removeprefix("\\\\?\\")).resolve(), outside.resolve())
 
     def test_unreadable_file_is_incomplete(self):
         self.file.chmod(0)

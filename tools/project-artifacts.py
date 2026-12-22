@@ -76,7 +76,8 @@ def gate_command(command, gate, repo):
         return False
     if [w.lower() for w in words[1:5]] != ["-noprofile", "-executionpolicy", "bypass", "-file"]:
         return False
-    return words[5].replace("\\", "/") in (gate.as_posix(), gate.relative_to(repo).as_posix())
+    named = os.path.normcase(words[5].replace("\\", "/"))  # C:/Repo and c:/repo are one folder on Windows
+    return named in map(os.path.normcase, (gate.as_posix(), gate.relative_to(repo).as_posix()))
 
 
 def clean_hooks(raw, tool, gate, repo, gate_owned):
@@ -115,7 +116,7 @@ def clean_hooks(raw, tool, gate, repo, gate_owned):
             raise ValueError("unknown/modified conductor-commit-gate block preserved")
         del data["conductor-commit-gate"]
     remaining = json.dumps(data).replace("\\\\", "/")
-    if re.search(r"\.(?:cursor|agents)/conductor/gate\.ps1", remaining):
+    if re.search(r"\.(?:cursor|agents)/conductor/gate\.ps1", remaining, re.I):  # Windows opens Gate.PS1 as well
         raise ValueError("unverified project gate reference preserved in hooks.json")
     return raw if json.dumps(data) == before else (json.dumps(data, indent=2) + "\n").encode()
 

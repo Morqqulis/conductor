@@ -40,7 +40,7 @@ class RobustnessTest(GuardCase):
         if hasattr(os, "mkfifo"):
             fifo = self.session_dir / "sessionstart-hook-3.sh"
             os.mkfifo(fifo)
-        result = self.run_hook_within(8, "a non-regular entry held the guard")
+        result = self.run_hook_within(self.LIMIT, "a non-regular entry held the guard")
         self.assertEqual((result.returncode, result.stderr), (0, b""))
         self.assertIn(b"session environment text is", result.stdout)
         self.assertEqual(kept.read_bytes(), text.encode("utf-8"))
@@ -54,7 +54,7 @@ class RobustnessTest(GuardCase):
     def test_log_that_is_not_a_regular_file_is_never_written(self):
         os.mkfifo(self.log)
         # An input error makes the guard try to log; a FIFO in the log's place must not hold it.
-        result = self.run_hook_within(8, "a FIFO in the log's place held the guard", stdin="")
+        result = self.run_hook_within(self.LIMIT, "a FIFO in the log's place held the guard", stdin="")
         self.assertEqual((result.returncode, result.stdout, result.stderr), (0, b"", b""))
 
     def test_time_budget_stops_new_rewrites_and_still_reports(self):
@@ -62,11 +62,8 @@ class RobustnessTest(GuardCase):
             self.write_env_file(f"sessionstart-hook-{index}.sh", codex_block() * 2)
         self.write_env_file("cwdchanged-hook-1.sh", distinct_lines(7000))
         prefix = self.fake_tool("cmp", 'sleep 1.5\nexec "$REAL_CMP" "$@"\n')
-        started = time.monotonic()
         result = self.run_hook(path_prefix=prefix, extra_env={"REAL_CMP": self.real("cmp")})
-        # Without the budget all five rewrites run; the count below is what tells them apart,
-        # this bound only keeps a slow CI runner from flaking.
-        self.assertLess(time.monotonic() - started, 9)
+        # Without the budget all five rewrites run: the count below is what tells them apart.
         events = self.events()
         self.assertEqual(events.count(("warn", "time_budget")), 1)
         cleaned = sum(1 for i in range(5)
@@ -97,10 +94,10 @@ class RobustnessTest(GuardCase):
             self.skipTest("no GNU timeout at /usr/bin/timeout on this system")
         (self.home / "lessons.md").write_text("2026-10-29 | fixture | KEEP_RULE\n", encoding="utf-8")
         self.write_env_file("sessionstart-hook-3.sh", codex_block() * 3)
-        prefix = self.fake_tool("cmp", "sleep 20\n")
+        prefix = self.fake_tool("cmp", f"sleep {self.HANG}\n")
         started = time.monotonic()
         result = self.run_hook(script=LESSONS_HOOK, path_prefix=prefix)
-        self.assertLess(time.monotonic() - started, 9)
+        self.assertLess(time.monotonic() - started, self.LIMIT)
         self.assertEqual(result.returncode, 0, result.stderr)
         payload = json.loads(result.stdout.decode("utf-8"))["hookSpecificOutput"]["additionalContext"]
         self.assertTrue(payload.startswith("OWNER DECISIONS"), payload)

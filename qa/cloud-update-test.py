@@ -175,7 +175,7 @@ class CloudUpdateTests(unittest.TestCase):
     def test_hanging_update_is_interrupted_and_the_session_still_starts(self):
         core, _ = self.start(mode='hang', CONDUCTOR_AUTO_UPDATE_SECONDS='1')
         self.assertEqual(core, 'OLD CORE')
-        self.assertLess(self.elapsed, 8)
+        self.assertLess(self.elapsed, 20)  # the stand-in hangs for 30
         # SIGINT first: the real updater turns it into a rollback of the files it wrote.
         events = self.events()
         self.assertEqual(self.calls(), ['called: update --skip-companions', 'interrupted'], self.evidence(events))
@@ -194,7 +194,7 @@ class CloudUpdateTests(unittest.TestCase):
     def test_update_that_ignores_the_interrupt_is_killed_and_the_session_still_starts(self):
         core, _ = self.start(mode='stubborn', CONDUCTOR_AUTO_UPDATE_SECONDS='1')
         self.assertEqual(core, 'OLD CORE')
-        self.assertLess(self.elapsed, 8, self.evidence(self.events()))
+        self.assertLess(self.elapsed, 20, self.evidence(self.events()))
         self.assertGreater(self.elapsed, 2.5, 'the 2 s grace after SIGINT was not given')
         self.assertEqual([event['event'] for event in self.events()], ['killed'])
 

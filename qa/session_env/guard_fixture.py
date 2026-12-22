@@ -93,6 +93,11 @@ class GuardCase(unittest.TestCase):
             argv = [BASH, "-c", 'export PATH="$1:$PATH"; exec bash "$2"', "fixture", path_prefix, str(script)]
         return subprocess.run(argv, input=data.encode("utf-8"), env=env, capture_output=True, timeout=timeout)
 
+    # What hangs in these tests hangs for HANG seconds, and a hook that was not held by it is back
+    # within LIMIT: far more than the slowest machine needs, far less than the hang. A limit near the
+    # usual time (it was 9 seconds) failed on a busy GitHub machine with nothing wrong in the hook.
+    HANG, LIMIT = 90, 40
+
     def run_hook_within(self, seconds, message, **kwargs):
         """run_hook, but a run that outlives `seconds` is this test's assertion failure."""
         try:
